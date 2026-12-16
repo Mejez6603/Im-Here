@@ -20,6 +20,16 @@ const dayKey = time => {
 const clock = time => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const duration = ms => ms < 3600000 ? `${Math.round(ms / 60000)} min` : `${Math.floor(ms / 3600000)} h ${Math.round(ms % 3600000 / 60000)} min`;
 
+// Animated emoji for Love Taps: Google Noto (CC BY 4.0). Shows the plain emoji if it cannot load.
+export function tapIcon(emoji) {
+  const img = el("img", "tap-icon");
+  img.alt = emoji;
+  img.draggable = false;
+  img.src = `https://fonts.gstatic.com/s/e/notoemoji/latest/${emoji.codePointAt(0).toString(16)}/512.webp`;
+  img.addEventListener("error", () => img.replaceWith(emoji), { once: true });
+  return img;
+}
+
 // Fills a round element with the photo, or with the first letter of the name.
 export function paintAvatar(node, name, photo) {
   node.textContent = "";
@@ -212,7 +222,8 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     // The trip itself is the message, so it always moves. "Reduce motion" gets one emoji and no bounce.
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (let i = 0; i < (calm ? 1 : 3); i++) {
-      const flyer = el("div", "flyer", emoji);
+      const flyer = el("div", "flyer");
+      flyer.append(tapIcon(emoji));
       $("panel-paired").append(flyer);
       const start = performance.now() + i * 220;
       const step = now => {
@@ -244,7 +255,13 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     taps.forEach((m, i) => setTimeout(() => paired() && fly(m.text, m.from === getMe().uid), (first ? 3000 : 0) + i * 900));
   }
 
+  document.querySelectorAll("[data-tap]").forEach(button => button.replaceChildren(tapIcon(button.dataset.tap)));
+
   document.querySelectorAll("[data-tap]").forEach(button => button.addEventListener("click", () => {
+    // Restart the little jump on every tap.
+    button.classList.remove("sent");
+    void button.offsetWidth;
+    button.classList.add("sent");
     const time = Date.now();
     if (!paired() || time - lastTap < 800) return;
     lastTap = time;
@@ -261,10 +278,18 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     if (!messages.length) list.append(el("p", "hint", `Say hi to ${partner.name} 👋`));
     messages.forEach(m => {
       const bubble = el("div", `bubble ${m.from === getMe().uid ? "mine" : ""} ${m.tap ? "tap" : ""}`);
-      bubble.append(el("span", "", m.text), el("time", "", clock(m.time)));
+      if (m.tap) {
+        const mine = m.from === getMe().uid;
+        bubble.append(el("small", "", mine ? `You sent ${partner.name} a Love Tap` : `${partner.name} sent you a Love Tap`), tapIcon(m.text));
+      } else {
+        bubble.append(el("span", "", m.text));
+      }
+      bubble.append(el("time", "", clock(m.time)));
       list.append(bubble);
     });
     list.scrollTop = list.scrollHeight;
+    // Pictures load after this, so stay at the newest message.
+    list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
     badge();
   }
 

@@ -52,6 +52,7 @@ v0.1.0  -  2026-12-16
   11:00  CHANGE   Map credit moved below the bottom card, made smaller, and the "Leaflet" label removed. The OpenStreetMap credit stays because their terms require it. (js/app.js, css/style.css) (Mejez)
   11:09  NEW      Love Taps: emoji buttons on the map (love, hug, kiss, miss you). The emoji travels along the distance line to the partner and is also added to the chat. (index.html, css/style.css, js/features.js, js/app.js) (Mejez)
   11:09  CHECK    Tested with two test accounts: the emoji travels from one dot to the other and appears in the partner's chat. (-) (Mejez)
+  11:14  CHANGE   Love Taps now use animated emoji (Google Noto, credited in the README), and the chat says who sent the Love Tap. (js/features.js, css/style.css, README.md) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

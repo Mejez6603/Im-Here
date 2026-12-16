@@ -21,3 +21,6 @@ and data stays in that browser. Demo mode does not enforce any security rules.
 ## Status
 - Done: accounts, password recovery, pairing, live map, pause and disconnect (web).
 - Not yet: Android app with background GPS. The web page only tracks while it is open.
+
+## Credits
+Animated emoji: [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) by Google, CC BY 4.0. Map data: (c) OpenStreetMap contributors.

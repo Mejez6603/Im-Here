@@ -140,3 +140,14 @@ button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 .taps button:active { transform: scale(1.25); }
 .flyer { position: absolute; left: 0; top: 0; z-index: 1050; font-size: 2rem; line-height: 1; pointer-events: none; opacity: 0; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
 .bubble.tap, .bubble.mine.tap { background: none; color: var(--muted); font-size: 2.4rem; padding: 2px 4px; }
+.taps button { display: grid; place-items: center; width: 52px; height: 52px; }
+.taps .tap-icon { width: 36px; height: 36px; }
+.taps button:hover .tap-icon { transform: scale(1.15); }
+.tap-icon { transition: transform .15s; }
+.taps button.sent { animation: tap-jump .5s ease-out; }
+@keyframes tap-jump { 30% { transform: translateY(-14px) scale(1.2); } 65% { transform: translateY(2px) scale(.95); } }
+.flyer .tap-icon { display: block; width: 56px; height: 56px; }
+.bubble.tap small { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); }
+.bubble.tap .tap-icon { display: block; width: 64px; height: 64px; margin: 2px 0; }
+.bubble.mine.tap { text-align: right; }
+.bubble.mine.tap .tap-icon { margin-left: auto; }
