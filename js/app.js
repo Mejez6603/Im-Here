@@ -330,7 +330,7 @@ function startPaired() {
   panel("paired");
   if (!map) {
     map = window.L.map("map", { zoomControl: false, attributionControl: false }).setView([12.8797, 121.774], 5);
-    window.L.control.attribution({ position: "topright" }).addTo(map);
+    window.L.control.attribution({ position: "bottomright", prefix: false }).addTo(map); // OpenStreetMap requires its credit
     map.on("resize", fitBoth); // the map may be created while the screen is hidden
     window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
   }

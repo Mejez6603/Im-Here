@@ -49,6 +49,7 @@ v0.1.0  -  2026-12-16
   10:56  NEW      Users can set their own picture as their icon. (js/features.js, js/app.js) (Mejez)
   10:56  SECURITY Database rules for photos, location history and chat published in Firebase. (database.rules.json) (Mejez)
   10:56  CHECK    Tested with two test accounts and made-up stops: photo, chat, unread badge, activity, and history deleted on disconnect. (-) (Mejez)
+  11:00  CHANGE   Map credit moved below the bottom card, made smaller, and the "Leaflet" label removed. The OpenStreetMap credit stays because their terms require it. (js/app.js, css/style.css) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------
