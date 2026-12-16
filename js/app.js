@@ -1,0 +1,399 @@
+import { firebaseConfig } from "./config.js";
+import { randomCode, cleanCode, cleanUsername, validUsername, distanceMeters, formatDistance, ago } from "./util.js";
+
+const demo = !firebaseConfig.apiKey;
+const backend = (await import(demo ? "./backend-demo.js" : "./backend-firebase.js")).default;
+
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+
+let me = null;          // { uid, username }
+let partner = null;     // { uid, name, paired }
+let sharing = true;
+let myPosition = null;
+let theirPosition = null;
+let theirSharing = true;
+let watchId = null;
+let lastSent = 0;
+let map = null;
+const markers = {};
+let line = null;        // { path, label } between the two dots
+let fitted = null;      // positions used for the last automatic fit
+const stops = { session: [], invite: [], partner: [], paired: [] };
+
+const stop = group => { stops[group].forEach(fn => fn()); stops[group] = []; };
+const show = view => ["login", "signup", "code", "forgot", "home"].forEach(v => $(`view-${v}`).hidden = v !== view);
+const panel = name => ["unpaired", "waiting", "paired"].forEach(p => $(`panel-${p}`).hidden = p !== name);
+
+let toastTimer;
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").hidden = true, 4000);
+}
+
+// Runs an action, shows its error, and blocks double taps.
+async function run(button, action) {
+  if (button) button.disabled = true;
+  try { await action(); }
+  catch (error) { console.error(error); toast(error.message); }
+  finally { if (button) button.disabled = false; }
+}
+const onSubmit = (id, action) => $(id).addEventListener("submit", e => {
+  e.preventDefault();
+  run(e.submitter, () => action(Object.fromEntries(new FormData(e.target)), e.target));
+});
+const onClick = (id, action) => $(id).addEventListener("click", e => run(e.currentTarget, action));
+
+/* ---------- accounts ---------- */
+
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+  $("form-reset").hidden = true;
+  $("form-find").hidden = false;
+  show(b.dataset.go);
+}));
+
+onSubmit("form-login", async (f, form) => {
+  await backend.signIn(cleanUsername(f.username), f.password);
+  form.reset();
+});
+
+onSubmit("form-signup", async (f, form) => {
+  const username = cleanUsername(f.username);
+  if (!validUsername(username)) throw new Error("Username: 3-20 letters, numbers or _.");
+  const code = await backend.signUp(username, f.password, f);
+  form.reset();
+  showCode(code);
+});
+
+function showCode(code) {
+  $("code-value").textContent = code;
+  show("code");
+}
+$("btn-code-done").addEventListener("click", () => {
+  $("code-value").textContent = "";
+  show("login");
+  backend.showSignedIn();
+});
+
+let resetName = "";
+onSubmit("form-find", async (f, form) => {
+  resetName = cleanUsername(f.username);
+  if (!validUsername(resetName)) throw new Error("No account with that username.");
+  const [q1, q2] = await backend.getQuestions(resetName);
+  $("rq1").textContent = q1;
+  $("rq2").textContent = q2;
+  form.hidden = true;
+  $("form-reset").hidden = false;
+});
+
+onSubmit("form-reset", async (f, form) => {
+  if (!f.code && !(f.a1 && f.a2)) throw new Error("Enter the code, or answer both questions.");
+  const newCode = await backend.resetPassword(resetName, f);
+  form.reset();
+  toast("Password changed. This is your new recovery code.");
+  showCode(newCode);
+});
+
+onClick("btn-logout", () => backend.signOut());
+
+backend.onAuth(user => {
+  if (user?.uid === me?.uid && me) return;
+  leaveSession();
+  me = user;
+  if (!me) return show("login");
+  show("home");
+  panel("unpaired");
+  $("me-name").textContent = me.username;
+  stops.session.push(backend.watch(`links/${me.uid}`, uid => run(null, () => onMyLink(uid))));
+  stops.session.push(backend.watch(`sharing/${me.uid}`, value => { sharing = value !== false; applySharing(); }));
+});
+
+function leaveSession() {
+  ["paired", "partner", "invite", "session"].forEach(stop);
+  stopTracking();
+  partner = null;
+  myPosition = null;
+  resetInviteBox();
+  if (map) { map.remove(); map = null; line = fitted = null; delete markers.me; delete markers.them; }
+}
+
+/* ---------- pairing ---------- */
+// Two people are connected only when links/A = B and links/B = A.
+
+async function onMyLink(uid) {
+  stop("partner");
+  stop("paired");
+  stopTracking();
+  partner = null;
+  if (!uid) {
+    panel("unpaired");
+    const pending = localStorage.getItem(`imhere_invite_${me.uid}`);
+    if (pending) watchInvite(pending);
+    return;
+  }
+  stop("invite");
+  resetInviteBox();
+  const name = await backend.get(`names/${uid}`) || "your partner";
+  partner = { uid, name, paired: false };
+  document.querySelectorAll(".partner-name").forEach(el => el.textContent = name);
+  $("partner-avatar").textContent = name[0].toUpperCase();
+  stops.partner.push(backend.watch(`links/${uid}`, theirs => run(null, () => onTheirLink(theirs))));
+}
+
+async function onTheirLink(theirs) {
+  if (!partner) return;
+  if (theirs === me.uid) return startPaired();
+  if (partner.paired) {
+    toast(`${partner.name} disconnected.`);
+    return disconnect();
+  }
+  panel("waiting");
+  // If the inviter declines, the code disappears without a link back.
+  const code = sessionStorage.getItem("imhere_joined");
+  if (code && !stops.invite.length) {
+    stops.invite.push(backend.watch(`invites/${code}`, invite => run(null, async () => {
+      if (invite || !partner || partner.paired) return;
+      if (await backend.get(`links/${partner.uid}`) === me.uid) return;
+      toast(`${partner.name} did not accept.`);
+      await disconnect();
+    })));
+  }
+}
+
+async function disconnect() {
+  sessionStorage.removeItem("imhere_joined");
+  await backend.set(`locations/${me.uid}`, null).catch(() => {});
+  await backend.set(`links/${me.uid}`, null);
+}
+
+function resetInviteBox() {
+  $("invite-box").hidden = true;
+  $("invite-request").hidden = true;
+  $("btn-invite").hidden = false;
+  $("invite-qr").textContent = "";
+}
+
+let requester = null;
+function watchInvite(code) {
+  stop("invite");
+  $("btn-invite").hidden = true;
+  $("invite-box").hidden = false;
+  $("invite-code").textContent = code.match(/.{4}/g).join("-");
+  $("invite-qr").textContent = "";
+  if (window.QRCode) new window.QRCode($("invite-qr"), { text: `${location.origin}${location.pathname}#join=${code}`, width: 160, height: 160 });
+  stops.invite.push(backend.watch(`invites/${code}`, invite => run(null, async () => {
+    if (!invite || Date.now() - invite.created > DAY) return forgetInvite();
+    requester = invite.claimedBy || null;
+    $("invite-request").hidden = !requester;
+    if (requester) $("request-name").textContent = await backend.get(`names/${requester}`) || "Someone";
+  })));
+}
+
+function forgetInvite() {
+  stop("invite");
+  localStorage.removeItem(`imhere_invite_${me.uid}`);
+  requester = null;
+  resetInviteBox();
+}
+
+async function removeInvite() {
+  const code = localStorage.getItem(`imhere_invite_${me.uid}`);
+  stop("invite");
+  if (code) await backend.set(`invites/${code}`, null);
+  forgetInvite();
+}
+
+onClick("btn-invite", async () => {
+  const code = randomCode(8);
+  await backend.set(`invites/${code}`, { from: me.uid, created: Date.now() });
+  localStorage.setItem(`imhere_invite_${me.uid}`, code);
+  watchInvite(code);
+});
+onClick("btn-invite-cancel", removeInvite);
+onClick("btn-decline", removeInvite);
+onClick("btn-accept", async () => {
+  const uid = requester;
+  if (!uid) return;
+  const code = localStorage.getItem(`imhere_invite_${me.uid}`);
+  await backend.set(`links/${me.uid}`, uid); // link first, so the other side sees it before the code goes
+  await backend.set(`invites/${code}`, null);
+  localStorage.removeItem(`imhere_invite_${me.uid}`);
+});
+
+onSubmit("form-join", async (f, form) => {
+  const code = cleanCode(f.code);
+  const invite = code.length === 8 ? await backend.get(`invites/${code}`) : null;
+  if (!invite || Date.now() - invite.created > DAY) throw new Error("That code is wrong or has expired.");
+  if (invite.from === me.uid) throw new Error("That is your own code. Your partner enters it.");
+  if (invite.claimedBy) throw new Error("That code was already used.");
+  await removeInvite(); // drop my own unused code
+  await backend.set(`invites/${code}/claimedBy`, me.uid);
+  sessionStorage.setItem("imhere_joined", code);
+  await backend.set(`links/${me.uid}`, invite.from);
+  form.reset();
+});
+
+onClick("btn-wait-cancel", disconnect);
+onClick("btn-disconnect", async () => {
+  if (partner && confirm(`Disconnect from ${partner.name}? You will stop seeing each other's location.`)) await disconnect();
+});
+
+// A QR code opens the app with #join=CODE; fill the box, the user still taps Connect.
+const joinCode = location.hash.match(/^#join=([A-Z0-9]{8})$/)?.[1];
+if (joinCode) {
+  $("form-join").elements.code.value = joinCode;
+  history.replaceState(null, "", location.pathname);
+}
+
+/* ---------- map and location ---------- */
+
+function startPaired() {
+  if (partner.paired) return;
+  partner.paired = true;
+  stop("invite");
+  sessionStorage.removeItem("imhere_joined");
+  theirPosition = null;
+  theirSharing = true;
+  panel("paired");
+  if (!map) {
+    map = window.L.map("map", { zoomControl: false, attributionControl: false }).setView([12.8797, 121.774], 5);
+    window.L.control.attribution({ position: "topright" }).addTo(map);
+    map.on("resize", fitBoth); // the map may be created while the screen is hidden
+    window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  }
+  new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
+  stops.paired.push(backend.watch(`locations/${partner.uid}`, value => { theirPosition = value; render(); }));
+  stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
+  applySharing();
+}
+
+function applySharing() {
+  if (!partner?.paired) return;
+  sharing ? startTracking() : stopTracking();
+  render();
+}
+
+function startTracking() {
+  if (watchId !== null) return;
+  if (!navigator.geolocation) return toast("This device cannot share its location.");
+  lastSent = 0;
+  watchId = navigator.geolocation.watchPosition(
+    p => run(null, () => sendPosition(p.coords)),
+    error => toast(error.code === 1 ? "Location permission is off. Allow it to share your location." : "Cannot get your location yet."),
+    { enableHighAccuracy: true, maximumAge: 5000 });
+}
+
+function stopTracking() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+}
+
+async function sendPosition({ latitude, longitude, accuracy }) {
+  myPosition = { lat: latitude, lng: longitude, acc: Math.round(accuracy), time: Date.now() };
+  render();
+  if (Date.now() - lastSent < 10000) return;
+  lastSent = Date.now();
+  const battery = await navigator.getBattery?.().catch(() => null);
+  if (battery) myPosition.battery = Math.round(battery.level * 100);
+  if (sharing && partner?.paired) await backend.set(`locations/${me.uid}`, myPosition);
+}
+
+// Phones send nothing while standing still, so repeat the last position once a minute.
+setInterval(() => {
+  if (watchId !== null && myPosition && partner?.paired) {
+    myPosition.time = Date.now();
+    run(null, () => backend.set(`locations/${me.uid}`, myPosition));
+  }
+}, 60000);
+setInterval(() => render(), 15000);
+
+onClick("btn-pause", async () => {
+  const next = !sharing;
+  if (!next) stopTracking();
+  await backend.set(`sharing/${me.uid}`, next);
+  if (!next) { myPosition = null; await backend.set(`locations/${me.uid}`, null); }
+});
+
+function fitBoth() {
+  const all = Object.values(markers).map(m => m.getLatLng());
+  if (!all.length) return;
+  // Keep both dots clear of the top labels and the bottom card.
+  const card = document.querySelector(".bottom").offsetHeight;
+  map.fitBounds(window.L.latLngBounds(all), { paddingTopLeft: [50, 160], paddingBottomRight: [50, card + 40], maxZoom: 16, animate: false }); // animated fits can drop one dot
+}
+$("btn-fit").addEventListener("click", () => map && fitBoth());
+
+// Fit again only when someone really moved, so zooming by hand is not undone by GPS jitter.
+function keepBothVisible() {
+  const now = [markers.me, markers.them].map(m => m?.getLatLng() ?? null);
+  const moved = !fitted || now.some((at, i) => !at !== !fitted[i] || (at && at.distanceTo(fitted[i]) > 20));
+  if (!moved) return;
+  fitted = now;
+  fitBoth();
+}
+
+function drawLine() {
+  if (!markers.me || !markers.them) {
+    line?.path.remove();
+    line?.label.remove();
+    line = null;
+    return;
+  }
+  const a = markers.me.getLatLng(), b = markers.them.getLatLng();
+  if (!line) {
+    line = {
+      path: window.L.polyline([], { color: "#ff4d7d", weight: 4, dashArray: "2 10", lineCap: "round", interactive: false }).addTo(map),
+      label: window.L.marker(a, { interactive: false, keyboard: false }).addTo(map)
+    };
+  }
+  line.path.setLatLngs([a, b]);
+  line.label.setLatLng([(a.lat + b.lat) / 2, (a.lng + b.lng) / 2]);
+  const text = document.createElement("span");
+  text.textContent = formatDistance(a.distanceTo(b));
+  line.label.setIcon(window.L.divIcon({ html: text, className: "line-label", iconSize: [0, 0] }));
+}
+
+function place(key, position, label) {
+  if (!position) {
+    markers[key]?.remove();
+    delete markers[key];
+    return;
+  }
+  const at = [position.lat, position.lng];
+  if (markers[key]) return markers[key].setLatLng(at);
+  const dot = document.createElement("div");
+  dot.className = `marker ${key}`;
+  dot.textContent = label[0].toUpperCase();
+  dot.title = label;
+  const icon = window.L.divIcon({ html: dot, className: "", iconSize: [46, 46], iconAnchor: [23, 23] });
+  markers[key] = window.L.marker(at, { icon, zIndexOffset: key === "them" ? 100 : 0 }).addTo(map);
+}
+
+function render() {
+  if (!partner?.paired || !map) return;
+  const theirs = theirSharing ? theirPosition : null;
+  place("me", sharing ? myPosition : null, me.username);
+  place("them", theirs, partner.name);
+  drawLine();
+  keepBothVisible();
+
+  $("sharing-notice").textContent = sharing ? `● Sharing with ${partner.name}` : "❚❚ Sharing is paused";
+  $("sharing-notice").classList.toggle("off", !sharing);
+  $("btn-pause").textContent = sharing ? "Pause sharing" : "Resume sharing";
+
+  $("partner-status").textContent = !theirSharing ? "Paused sharing"
+    : !theirs ? "Waiting for location…"
+    : `Updated ${ago(theirs.time)}`;
+  $("distance").textContent = theirs && sharing && myPosition ? formatDistance(distanceMeters(myPosition, theirs)) : "–";
+  $("battery").textContent = theirs?.battery != null ? `${theirs.battery}%` : "–";
+  $("accuracy").textContent = theirs?.acc != null ? formatDistance(theirs.acc) : "–";
+  $("my-status").textContent = sharing ? "Keep this page open. Screen-off tracking comes with the Android app." : "";
+}
+
+document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", () => run(button, async () => {
+  await navigator.clipboard.writeText($(button.dataset.copy).textContent);
+  toast("Copied.");
+})));
+$("demo-banner").hidden = !demo;

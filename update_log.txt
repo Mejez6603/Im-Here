@@ -1,0 +1,50 @@
+﻿I'M-HERE - UPDATE LOG AND VERSION HISTORY
+==========================================
+Current version: v0.1.0 (2026-12-16)
+
+Every change to I'm-Here is recorded here, oldest at the top and newest at the BOTTOM.
+The same log is kept in update_log.xlsx (Excel). Add every change to BOTH files.
+
+VERSION NUMBERS: vMAJOR.MINOR.PATCH, for example v0.6.5
+  PATCH (last number)    raised for a day with only fixes or checks.
+  MINOR (middle number)  raised for a day that adds something new. PATCH goes back to 0.
+  MAJOR (first number)   stays 0 while I'm-Here is in development and testing. v1.0.0 = ready for daily use.
+  One version per day of work: every change made on the same day shares that day's version.
+
+TYPES
+  NEW / ADD  something added
+  CHANGE     behavior changed
+  FIX        bug fixed
+  REMOVE     something removed
+  SECURITY   security change
+  NOTE       other notes (setup, decisions, discussions)
+  CHECK      something tested or verified
+
+VERSION SUMMARY
+  v0.1.0   2026-12-16  Project started: features decided, update logs, first web app (accounts, pairing, live map).
+
+
+v0.1.0  -  2026-12-16
+-----------------------
+  09:33  NOTE     Project "I'm-Here" started: a phone app for couples with live GPS tracking. First feature discussion (accounts, live tracking, connecting to a partner, web-based updates). Features are still being decided. (-) (Mejez)
+  09:33  ADD      Update logs created, same layout as the SBVC logs. (update_log.txt, update_log.xlsx) (Mejez)
+  09:34  NOTE     Decided: I'm-Here will support both Android and iPhone. (-) (Mejez)
+  09:37  NOTE     Decided: I'm-Here will be an open source project and will not be released on Google Play or the App Store. (-) (Mejez)
+  09:39  NOTE     Decided: build the Android version first; iPhone comes later. (-) (Mejez)
+  09:39  NOTE     Decided the architecture: phone app that loads a web project, hosted on Vercel, with the code on GitHub. The database is not chosen yet. (-) (Mejez)
+  09:40  NOTE     Decided: Firebase Realtime Database for accounts, partner links and live locations. (-) (Mejez)
+  09:46  NOTE     Agreed version 1 features: (1) accounts with username and password, a recovery code and the user's own security questions; (2) pairing by invite code or QR code, then Accept, one partner, either can disconnect; (3) live map with both locations, distance, last updated time and battery level; (4) "sharing is on" notice and pause button. Next: "I'm Here" button and Places alerts. Later: SOS, location history, chat. (-) (Mejez)
+  09:52  NEW      Web app built: sign-up and login with username and password, recovery code and own security questions, pairing by invite code or QR code with Accept, live map with distance, last updated time and battery, pause and disconnect. Demo mode works without Firebase. (index.html, css/style.css, js/) (Mejez)
+  09:52  SECURITY Firebase database rules (locations readable only by a mutually connected partner) and password recovery function with a limit of 5 tries per hour. Not tested yet: needs the Firebase project. (database.rules.json, api/recover.js) (Mejez)
+  09:52  CHECK    Tested in demo mode with two users and simulated locations: sign-up, pairing, map, pause, disconnect, decline and password reset. (-) (Mejez)
+  10:01  CHANGE   New modern design: full-screen map with avatar markers and a bottom card, rounded screens, new logo, light and dark mode, copy buttons for codes. Checked at phone size in demo mode. (index.html, css/style.css, js/app.js) (Mejez)
+  10:07  NEW      Map: a dashed line with the distance now joins the two partners, and the map moves by itself so both stay on screen. (js/app.js, css/style.css) (Mejez)
+  10:18  NEW      Firebase project im-here set up: Email/Password sign-in, Realtime Database in Singapore, security rules published, web app registered and its settings added. Demo mode is now off. (js/config.js, database.rules.json) (Mejez)
+  10:18  CHECK    Tested against the real database with two test accounts: sign-up, pairing, live location, pause, disconnect. Signed-out reads and writes to the partner's data were refused. Password recovery not tested (needs Vercel). (js/app.js) (Mejez)
+
+HOW TO ADD A NEW ENTRY
+----------------------
+1. Today's heading already at the bottom? Add your line under it. No heading for today yet? Add one with the next version, then change "Current version" at the top and add a line to VERSION SUMMARY.
+2. If you add something NEW on a day that so far had only fixes, raise today's MINOR number instead (for example v0.6.1 becomes v0.7.0).
+3. One line per change: time (24-hour), type, what changed in plain words, the files, and your name.
+4. Add the same change as a row at the bottom of the Update Log sheet in update_log.xlsx. A new day also gets a row in the Versions sheet, and the Overview sheet shows the new current version.

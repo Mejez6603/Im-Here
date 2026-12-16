@@ -1,0 +1,73 @@
+// Firebase backend: same functions as backend-demo.js.
+import { firebaseConfig, EMAIL_DOMAIN } from "./config.js";
+import { makeRecovery } from "./util.js";
+
+const SDK = "https://www.gstatic.com/firebasejs/11.0.2";
+const [{ initializeApp }, auth, database] = await Promise.all([
+  import(`${SDK}/firebase-app.js`),
+  import(`${SDK}/firebase-auth.js`),
+  import(`${SDK}/firebase-database.js`)
+]);
+
+const app = initializeApp(firebaseConfig);
+const session = auth.getAuth(app);
+const db = database.getDatabase(app);
+const email = username => `${username}@${EMAIL_DOMAIN}`;
+const toUser = u => u ? { uid: u.uid, username: u.email.split("@")[0] } : null;
+
+const MESSAGES = {
+  "auth/email-already-in-use": "That username is taken.",
+  "auth/invalid-credential": "Wrong username or password.",
+  "auth/too-many-requests": "Too many tries. Wait a few minutes.",
+  "auth/network-request-failed": "No internet connection."
+};
+const friendly = error => new Error(MESSAGES[error.code] || error.message);
+
+async function recoverApi(body) {
+  const response = await fetch("/api/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Password recovery is not available right now.");
+  return result;
+}
+
+let authCallback = () => {};
+let signingUp = false;
+
+export default {
+  onAuth(cb) {
+    authCallback = cb;
+    auth.onAuthStateChanged(session, user => { if (!signingUp) cb(toUser(user)); });
+  },
+
+  async signUp(username, password, answers) {
+    const recovery = await makeRecovery(answers);
+    signingUp = true; // stay on the recovery code screen
+    try {
+      const { user } = await auth.createUserWithEmailAndPassword(session, email(username), password);
+      await database.set(database.ref(db, `names/${user.uid}`), username);
+      await database.set(database.ref(db, `recovery/${user.uid}`), recovery.record);
+      return recovery.code;
+    } catch (error) {
+      if (session.currentUser) await auth.deleteUser(session.currentUser).catch(() => {});
+      throw friendly(error);
+    } finally {
+      signingUp = false;
+    }
+  },
+
+  async signIn(username, password) {
+    await auth.signInWithEmailAndPassword(session, email(username), password).catch(e => { throw friendly(e); });
+  },
+
+  async signOut() { await auth.signOut(session); },
+  showSignedIn() { authCallback(toUser(session.currentUser)); },
+
+  async getQuestions(username) { return (await recoverApi({ action: "questions", username })).questions; },
+  async resetPassword(username, fields) { return (await recoverApi({ action: "reset", username, ...fields })).code; },
+
+  async get(path) { return (await database.get(database.ref(db, path))).val(); },
+  async set(path, value) { await database.set(database.ref(db, path), value); },
+  watch(path, cb) {
+    return database.onValue(database.ref(db, path), snap => cb(snap.val()), error => console.warn(path, error.message));
+  }
+};

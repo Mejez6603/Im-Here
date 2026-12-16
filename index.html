@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ff4d7d">
+  <title>I'm-Here</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 64">
+      <path fill="currentColor" d="M32 4C19 4 9 14 9 26.500C9 42 27 57 30.2 59.5a3 3 0 0 0 3.600 0C37 57 55 42 55 26.500 55 14 45 4 32 4Z"/>
+      <path fill="#fff" d="M32 39s-12-7-12-15.500c0-4 3-6.500 6.300-6.500 2.400 0 4.600 1.400 5.700 3.500 1.100-2.100 3.300-3.500 5.700-3.500 3.300 0 6.300 2.500 6.300 6.500C44 32 32 39 32 39Z"/>
+    </symbol>
+  </svg>
+
+  <div id="demo-banner" class="banner" hidden>Demo mode · data stays in this browser</div>
+
+  <!-- Log in -->
+  <section id="view-login" class="auth" hidden>
+    <div class="brand">
+      <svg class="logo"><use href="#logo"/></svg>
+      <h1>I'm-Here</h1>
+      <p>Always close, even when apart.</p>
+    </div>
+    <div class="sheet">
+      <form id="form-login">
+        <label class="field">Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
+        <label class="field">Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Log in</button>
+      </form>
+      <button class="link" data-go="forgot">Forgot password?</button>
+      <hr>
+      <button class="soft" data-go="signup">Create an account</button>
+    </div>
+  </section>
+
+  <!-- Sign up -->
+  <section id="view-signup" class="auth" hidden>
+    <div class="sheet">
+      <button class="back" data-go="login" aria-label="Back to log in">←</button>
+      <h2>Create account</h2>
+      <p class="hint">No email needed.</p>
+      <form id="form-signup">
+        <label class="field">Username <input name="username" autocomplete="username" autocapitalize="none" placeholder="3-20 letters, numbers or _" required></label>
+        <label class="field">Password <input name="password" type="password" autocomplete="new-password" minlength="8" placeholder="8 or more characters" required></label>
+        <h3>Recovery questions</h3>
+        <p class="hint">Write your own. Pick ones your partner or an ex could not answer.</p>
+        <label class="field">Question 1 <input name="q1" maxlength="120" required></label>
+        <label class="field">Answer 1 <input name="a1" autocomplete="off" required></label>
+        <label class="field">Question 2 <input name="q2" maxlength="120" required></label>
+        <label class="field">Answer 2 <input name="a2" autocomplete="off" required></label>
+        <button class="primary">Sign up</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Recovery code -->
+  <section id="view-code" class="auth" hidden>
+    <div class="sheet center">
+      <div class="big-icon">🔑</div>
+      <h2>Your recovery code</h2>
+      <p id="code-value" class="code"></p>
+      <p class="hint">Keep it private. It is shown only once and can reset your password.</p>
+      <button class="soft" data-copy="code-value">Copy code</button>
+      <button id="btn-code-done" class="primary">I saved it</button>
+    </div>
+  </section>
+
+  <!-- Forgot password -->
+  <section id="view-forgot" class="auth" hidden>
+    <div class="sheet">
+      <button class="back" data-go="login" aria-label="Back to log in">←</button>
+      <h2>Reset password</h2>
+      <form id="form-find">
+        <label class="field">Username <input name="username" autocapitalize="none" required></label>
+        <button class="primary">Continue</button>
+      </form>
+      <form id="form-reset" hidden>
+        <p class="hint">Enter your recovery code, or answer both questions.</p>
+        <label class="field">Recovery code <input name="code" autocomplete="off"></label>
+        <label class="field"><span id="rq1"></span> <input name="a1" autocomplete="off"></label>
+        <label class="field"><span id="rq2"></span> <input name="a2" autocomplete="off"></label>
+        <label class="field">New password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button class="primary">Reset password</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Signed in -->
+  <section id="view-home" hidden>
+    <header class="topbar">
+      <span class="chip brand-chip"><svg class="mini"><use href="#logo"/></svg> I'm-Here</span>
+      <span class="chip"><span id="me-name"></span><button id="btn-logout" class="link">Log out</button></span>
+    </header>
+
+    <div id="panel-unpaired" class="page">
+      <div class="sheet">
+        <h2>Connect with your partner</h2>
+        <p class="hint">One of you creates a code, the other enters it.</p>
+        <button id="btn-invite" class="primary">Create an invite code</button>
+        <div id="invite-box" class="center" hidden>
+          <p id="invite-code" class="code"></p>
+          <p class="hint">Works once, for 24 hours.</p>
+          <button class="soft" data-copy="invite-code">Copy code</button>
+          <div id="invite-qr"></div>
+          <div id="invite-request" class="request" hidden>
+            <p><strong id="request-name"></strong> wants to connect. They will see your location.</p>
+            <button id="btn-accept" class="primary">Accept</button>
+            <button id="btn-decline" class="soft">Decline</button>
+          </div>
+          <button id="btn-invite-cancel" class="link">Cancel code</button>
+        </div>
+      </div>
+      <div class="sheet">
+        <form id="form-join">
+          <label class="field">Have a code from your partner?
+            <input name="code" class="code-input" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" required></label>
+          <p class="hint">They will see your location once they accept.</p>
+          <button class="primary">Connect</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="panel-waiting" class="page" hidden>
+      <div class="sheet center">
+        <div class="big-icon pulse">💌</div>
+        <h2>Waiting for <span class="partner-name"></span></h2>
+        <p class="hint">They need to tap Accept.</p>
+        <button id="btn-wait-cancel" class="soft">Cancel</button>
+      </div>
+    </div>
+
+    <div id="panel-paired" hidden>
+      <div id="map"></div>
+      <div id="sharing-notice" class="status-pill"></div>
+      <div class="bottom">
+        <button id="btn-fit" class="round" aria-label="Show both of you">⛶</button>
+        <div class="sheet">
+          <div class="person">
+            <div id="partner-avatar" class="avatar"></div>
+            <div>
+              <h2 class="partner-name"></h2>
+              <p id="partner-status" class="hint"></p>
+            </div>
+          </div>
+          <div class="stats">
+            <div><b id="distance">–</b><span>apart</span></div>
+            <div><b id="battery">–</b><span>battery</span></div>
+            <div><b id="accuracy">–</b><span>accuracy</span></div>
+          </div>
+          <p id="my-status" class="hint"></p>
+          <button id="btn-pause" class="primary"></button>
+          <button id="btn-disconnect" class="link danger">Disconnect</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

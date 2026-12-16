@@ -1,0 +1,91 @@
+// Demo backend: everything is kept in localStorage so two tabs can act as two phones.
+// It does NOT enforce the security rules; only use it for trying the screens.
+import { makeRecovery, hash, cleanAnswer, cleanCode, randomCode } from "./util.js";
+
+const KEY = "imhere_demo";
+const load = () => JSON.parse(localStorage.getItem(KEY) || '{"users":{},"data":{}}');
+const save = db => { localStorage.setItem(KEY, JSON.stringify(db)); notify(); };
+
+const watchers = new Set();
+const notify = () => watchers.forEach(w => w());
+addEventListener("storage", e => { if (e.key === KEY) notify(); });
+
+const read = (db, path) => path.split("/").reduce((node, k) => node?.[k], db.data) ?? null;
+
+let authCallback = () => {};
+const session = () => {
+  const name = sessionStorage.getItem(KEY);
+  const user = name && load().users[name];
+  return user ? { uid: user.uid, username: name } : null;
+};
+const setSession = name => {
+  name ? sessionStorage.setItem(KEY, name) : sessionStorage.removeItem(KEY);
+  authCallback(session());
+};
+
+export default {
+  onAuth(cb) { authCallback = cb; cb(session()); },
+
+  async signUp(username, password, answers) {
+    const recovery = await makeRecovery(answers);
+    const db = load();
+    if (db.users[username]) throw new Error("That username is taken.");
+    const uid = randomCode(20);
+    db.users[username] = { uid, password: await hash(password, username), recovery: recovery.record };
+    (db.data.names ??= {})[uid] = username;
+    save(db);
+    sessionStorage.setItem(KEY, username);
+    return recovery.code;
+  },
+
+  async signIn(username, password) {
+    const user = load().users[username];
+    if (!user || user.password !== await hash(password, username)) throw new Error("Wrong username or password.");
+    setSession(username);
+  },
+
+  async signOut() { setSession(null); },
+  showSignedIn() { authCallback(session()); },
+
+  async getQuestions(username) {
+    const r = load().users[username]?.recovery;
+    if (!r) throw new Error("No account with that username.");
+    return [r.q1, r.q2];
+  },
+
+  async resetPassword(username, { code, a1, a2, password }) {
+    const r = load().users[username].recovery;
+    const byCode = code && await hash(cleanCode(code), r.salt) === r.codeHash;
+    const byAnswers = a1 && a2 && await hash(cleanAnswer(a1), r.salt) === r.a1Hash && await hash(cleanAnswer(a2), r.salt) === r.a2Hash;
+    if (!byCode && !byAnswers) throw new Error("That code or those answers are not right.");
+    const next = randomCode(16);
+    const db = load();
+    db.users[username].password = await hash(password, username);
+    db.users[username].recovery.codeHash = await hash(next, r.salt);
+    save(db);
+    return next.match(/.{4}/g).join("-");
+  },
+
+  async get(path) { return read(load(), path); },
+
+  async set(path, value) {
+    const db = load();
+    const keys = path.split("/");
+    const last = keys.pop();
+    const node = keys.reduce((n, k) => (n[k] ??= {}), db.data);
+    if (value === null) delete node[last]; else node[last] = value;
+    save(db);
+  },
+
+  watch(path, cb) {
+    let previous;
+    const check = () => {
+      const value = read(load(), path);
+      const json = JSON.stringify(value);
+      if (json !== previous) { previous = json; cb(value); }
+    };
+    watchers.add(check);
+    queueMicrotask(() => watchers.has(check) && check());
+    return () => watchers.delete(check);
+  }
+};

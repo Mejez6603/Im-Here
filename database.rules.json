@@ -1,0 +1,60 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "names": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{3,20}$/) && auth.token.email === newData.val() + '@users.example.com'"
+      }
+    },
+    "recovery": {
+      "$uid": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.hasChildren(['salt', 'q1', 'q2', 'codeHash', 'a1Hash', 'a2Hash'])"
+      }
+    },
+    "links": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || data.val() === auth.uid || root.child('links').child(auth.uid).val() === $uid)",
+        ".write": "auth != null && auth.uid === $uid && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.isString() && newData.val() !== $uid"
+      }
+    },
+    "sharing": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('links').child($uid).val() === auth.uid && root.child('links').child(auth.uid).val() === $uid))",
+        ".write": "auth != null && auth.uid === $uid && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "locations": {
+      "$uid": {
+        ".read": "auth != null && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && (auth.uid === $uid || (root.child('links').child($uid).val() === auth.uid && root.child('links').child(auth.uid).val() === $uid))",
+        ".write": "auth != null && auth.uid === $uid && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.hasChildren(['lat', 'lng', 'time'])",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "time": { ".validate": "newData.isNumber()" },
+        "acc": { ".validate": "newData.isNumber()" },
+        "battery": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "$other": { ".validate": false }
+      }
+    },
+    "invites": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid) || (data.child('from').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['from', 'created'])",
+        "from": { ".validate": "newData.isString()" },
+        "created": { ".validate": "newData.isNumber() && newData.val() <= now + 300000" },
+        "claimedBy": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('invites').child($code).child('from').val() !== auth.uid && root.child('invites').child($code).child('created').val() > now - 86400000"
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
