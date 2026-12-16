@@ -49,7 +49,7 @@ const onClick = (id, action) => $(id).addEventListener("click", e => run(e.curre
 
 const features = initFeatures({
   backend, toast, run,
-  getMe: () => me, getPartner: () => partner, getMap: () => map,
+  getMe: () => me, getPartner: () => partner, getMap: () => map, getMarkers: () => markers,
   onPhotos: () => repaintMarkers(),
   onClose: () => map && fitBoth()
 });

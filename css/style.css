@@ -133,3 +133,10 @@ button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 #form-chat input { margin: 0; border-radius: 999px; }
 .send { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #fff; }
 .leaflet-container .marker img { width: 100% !important; height: 100% !important; } /* Leaflet sizes marker pictures itself */
+.tap-row { display: flex; align-items: center; gap: 8px; margin: 0 6px 10px; }
+.tap-row .round { flex: none; margin: 0 0 0 auto; }
+.taps { display: flex; gap: 8px; }
+.taps button { width: 46px; height: 46px; padding: 0; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); font-size: 1.5rem; }
+.taps button:active { transform: scale(1.25); }
+.flyer { position: absolute; left: 0; top: 0; z-index: 1050; font-size: 2rem; line-height: 1; pointer-events: none; opacity: 0; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
+.bubble.tap, .bubble.mine.tap { background: none; color: var(--muted); font-size: 2.4rem; padding: 2px 4px; }

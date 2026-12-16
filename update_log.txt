@@ -50,6 +50,8 @@ v0.1.0  -  2026-12-16
   10:56  SECURITY Database rules for photos, location history and chat published in Firebase. (database.rules.json) (Mejez)
   10:56  CHECK    Tested with two test accounts and made-up stops: photo, chat, unread badge, activity, and history deleted on disconnect. (-) (Mejez)
   11:00  CHANGE   Map credit moved below the bottom card, made smaller, and the "Leaflet" label removed. The OpenStreetMap credit stays because their terms require it. (js/app.js, css/style.css) (Mejez)
+  11:09  NEW      Love Taps: emoji buttons on the map (love, hug, kiss, miss you). The emoji travels along the distance line to the partner and is also added to the chat. (index.html, css/style.css, js/features.js, js/app.js) (Mejez)
+  11:09  CHECK    Tested with two test accounts: the emoji travels from one dot to the other and appears in the partner's chat. (-) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------
