@@ -1,5 +1,6 @@
 import { firebaseConfig } from "./config.js";
 import { randomCode, cleanCode, cleanUsername, validUsername, distanceMeters, formatDistance, ago } from "./util.js";
+import { initFeatures, paintAvatar } from "./features.js";
 
 const demo = !firebaseConfig.apiKey;
 const backend = (await import(demo ? "./backend-demo.js" : "./backend-firebase.js")).default;
@@ -45,6 +46,13 @@ const onSubmit = (id, action) => $(id).addEventListener("submit", e => {
   run(e.submitter, () => action(Object.fromEntries(new FormData(e.target)), e.target));
 });
 const onClick = (id, action) => $(id).addEventListener("click", e => run(e.currentTarget, action));
+
+const features = initFeatures({
+  backend, toast, run,
+  getMe: () => me, getPartner: () => partner, getMap: () => map,
+  onPhotos: () => repaintMarkers(),
+  onClose: () => map && fitBoth()
+});
 
 /* ---------- password boxes: show/hide and Caps Lock warning ---------- */
 
@@ -92,6 +100,7 @@ document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", 
 }));
 
 onSubmit("form-login", async (f, form) => {
+  $("login-notice").hidden = true;
   await backend.signIn(cleanUsername(f.username), f.password);
   form.reset();
 });
@@ -143,13 +152,36 @@ backend.onAuth(user => {
   show("home");
   panel("unpaired");
   $("me-name").textContent = me.username;
-  stops.session.push(backend.watch(`links/${me.uid}`, uid => run(null, () => onMyLink(uid))));
-  stops.session.push(backend.watch(`sharing/${me.uid}`, value => { sharing = value !== false; applySharing(); }));
+  run(null, () => startSession(me.uid));
 });
+
+/* ---------- one phone per account ---------- */
+// sessions/uid holds the time of the newest login. The database rules refuse older logins.
+
+async function startSession(uid) {
+  const mine = await backend.loginTime();
+  const newest = await backend.get(`sessions/${uid}`);
+  if (me?.uid !== uid) return;
+  if (newest > mine) return replaced();
+  if (newest !== mine) await backend.set(`sessions/${uid}`, mine);
+  if (me?.uid !== uid) return;
+  stops.session.push(...features.signedIn());
+  features.showPhotos();
+  stops.session.push(backend.watch(`sessions/${uid}`, value => { if (value > mine) run(null, replaced); }));
+  stops.session.push(backend.watch(`links/${uid}`, linked => run(null, () => onMyLink(linked))));
+  stops.session.push(backend.watch(`sharing/${uid}`, value => { sharing = value !== false; applySharing(); }));
+}
+
+async function replaced() {
+  leaveSession(); // stop sending this phone's location first
+  await backend.signOut();
+  $("login-notice").hidden = false;
+}
 
 function leaveSession() {
   ["paired", "partner", "invite", "session"].forEach(stop);
   stopTracking();
+  features.reset(true);
   partner = null;
   myPosition = null;
   resetInviteBox();
@@ -163,6 +195,7 @@ async function onMyLink(uid) {
   stop("partner");
   stop("paired");
   stopTracking();
+  features.reset();
   partner = null;
   if (!uid) {
     panel("unpaired");
@@ -175,7 +208,7 @@ async function onMyLink(uid) {
   const name = await backend.get(`names/${uid}`) || "your partner";
   partner = { uid, name, paired: false };
   document.querySelectorAll(".partner-name").forEach(el => el.textContent = name);
-  $("partner-avatar").textContent = name[0].toUpperCase();
+  features.showPhotos();
   stops.partner.push(backend.watch(`links/${uid}`, theirs => run(null, () => onTheirLink(theirs))));
 }
 
@@ -202,6 +235,7 @@ async function onTheirLink(theirs) {
 async function disconnect() {
   sessionStorage.removeItem("imhere_joined");
   await backend.set(`locations/${me.uid}`, null).catch(() => {});
+  if (partner) await backend.set(`history/${me.uid}/${partner.uid}`, null).catch(() => {});
   await backend.set(`links/${me.uid}`, null);
 }
 
@@ -303,6 +337,7 @@ function startPaired() {
   new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
   stops.paired.push(backend.watch(`locations/${partner.uid}`, value => { theirPosition = value; render(); }));
   stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
+  stops.paired.push(...features.paired());
   applySharing();
 }
 
@@ -334,14 +369,20 @@ async function sendPosition({ latitude, longitude, accuracy }) {
   lastSent = Date.now();
   const battery = await navigator.getBattery?.().catch(() => null);
   if (battery) myPosition.battery = Math.round(battery.level * 100);
-  if (sharing && partner?.paired) await backend.set(`locations/${me.uid}`, myPosition);
+  if (sharing && partner?.paired) {
+    await backend.set(`locations/${me.uid}`, myPosition);
+    await features.record(myPosition);
+  }
 }
 
 // Phones send nothing while standing still, so repeat the last position once a minute.
 setInterval(() => {
   if (watchId !== null && myPosition && partner?.paired) {
     myPosition.time = Date.now();
-    run(null, () => backend.set(`locations/${me.uid}`, myPosition));
+    run(null, async () => {
+      await backend.set(`locations/${me.uid}`, myPosition);
+      await features.record(myPosition);
+    });
   }
 }, 60000);
 setInterval(() => render(), 15000);
@@ -402,10 +443,18 @@ function place(key, position, label) {
   if (markers[key]) return markers[key].setLatLng(at);
   const dot = document.createElement("div");
   dot.className = `marker ${key}`;
-  dot.textContent = label[0].toUpperCase();
+  paintAvatar(dot, label, features.photo(key));
   dot.title = label;
   const icon = window.L.divIcon({ html: dot, className: "", iconSize: [46, 46], iconAnchor: [23, 23] });
   markers[key] = window.L.marker(at, { icon, zIndexOffset: key === "them" ? 100 : 0 }).addTo(map);
+  if (key === "them") markers[key].on("click", () => features.openActivity());
+}
+
+function repaintMarkers() {
+  for (const [key, marker] of Object.entries(markers)) {
+    const dot = marker.getElement()?.querySelector(".marker");
+    if (dot) paintAvatar(dot, key === "me" ? me.username : partner.name, features.photo(key));
+  }
 }
 
 function render() {

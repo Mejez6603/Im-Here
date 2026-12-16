@@ -60,6 +60,8 @@ export default {
   },
 
   async signOut() { await auth.signOut(session); },
+  // When this login happened, in seconds. The same number the database rules see.
+  async loginTime() { return (await session.currentUser.getIdTokenResult()).claims.auth_time; },
   showSignedIn() { authCallback(toUser(session.currentUser)); },
 
   async getQuestions(username) { return (await recoverApi({ action: "questions", username })).questions; },
@@ -67,7 +69,9 @@ export default {
 
   async get(path) { return (await database.get(database.ref(db, path))).val(); },
   async set(path, value) { await database.set(database.ref(db, path), value); },
-  watch(path, cb) {
-    return database.onValue(database.ref(db, path), snap => cb(snap.val()), error => console.warn(path, error.message));
+  watch(path, cb, last) {
+    const ref = database.ref(db, path);
+    const target = last ? database.query(ref, database.orderByKey(), database.limitToLast(last)) : ref;
+    return database.onValue(target, snap => cb(snap.val()), error => console.warn(path, error.message));
   }
 };

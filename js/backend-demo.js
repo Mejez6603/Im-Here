@@ -35,16 +35,19 @@ export default {
     (db.data.names ??= {})[uid] = username;
     save(db);
     sessionStorage.setItem(KEY, username);
+    sessionStorage.setItem(`${KEY}_at`, Date.now());
     return recovery.code;
   },
 
   async signIn(username, password) {
     const user = load().users[username];
     if (!user || user.password !== await hash(password, username)) throw new Error("Wrong username or password.");
+    sessionStorage.setItem(`${KEY}_at`, Date.now());
     setSession(username);
   },
 
   async signOut() { setSession(null); },
+  async loginTime() { return Number(sessionStorage.getItem(`${KEY}_at`)) || 0; },
   showSignedIn() { authCallback(session()); },
 
   async getQuestions(username) {

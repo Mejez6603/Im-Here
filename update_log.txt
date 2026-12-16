@@ -42,6 +42,13 @@ v0.1.0  -  2026-12-16
   10:18  NEW      Firebase project im-here set up: Email/Password sign-in, Realtime Database in Singapore, security rules published, web app registered and its settings added. Demo mode is now off. (js/config.js, database.rules.json) (Mejez)
   10:18  CHECK    Tested against the real database with two test accounts: sign-up, pairing, live location, pause, disconnect. Signed-out reads and writes to the partner's data were refused. Password recovery not tested (needs Vercel). (js/app.js) (Mejez)
   10:40  NEW      Password boxes (log in, sign up, reset) now have an eye button to show or hide the password, and a "Caps Lock is on" warning below the box. (js/app.js, css/style.css) (Mejez)
+  10:48  SECURITY One phone per account: logging in on a new phone signs out the old one with the message "You were logged in on another phone." The database rules also refuse the older login. New rules published in Firebase. (database.rules.json, js/app.js, js/backend-firebase.js, js/backend-demo.js, index.html, css/style.css) (Mejez)
+  10:48  CHECK    Tested with one test account on two test addresses: the older login was signed out both ways, and the database refused its reads and writes. (-) (Mejez)
+  10:56  NEW      Chat between partners, with an unread badge. (index.html, css/style.css, js/features.js) (Mejez)
+  10:56  NEW      Partner activity: tap the partner's icon for daily, weekly and monthly distance traveled, stops and place names. Location history is kept 31 days, is shown only to the current partner and is deleted on disconnect. (js/features.js, js/app.js, index.html, css/style.css) (Mejez)
+  10:56  NEW      Users can set their own picture as their icon. (js/features.js, js/app.js) (Mejez)
+  10:56  SECURITY Database rules for photos, location history and chat published in Firebase. (database.rules.json) (Mejez)
+  10:56  CHECK    Tested with two test accounts and made-up stops: photo, chat, unread badge, activity, and history deleted on disconnect. (-) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

@@ -29,6 +29,7 @@
       <p>Always close, even when apart.</p>
     </div>
     <div class="sheet">
+      <p id="login-notice" class="alert" role="alert" hidden>You were logged in on another phone. If that was not you, reset your password.</p>
       <form id="form-login">
         <label class="field">Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
         <label class="field">Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -96,7 +97,7 @@
   <section id="view-home" hidden>
     <header class="topbar">
       <span class="chip brand-chip"><svg class="mini"><use href="#logo"/></svg> I'm-Here</span>
-      <span class="chip"><span id="me-name"></span><button id="btn-logout" class="link">Log out</button></span>
+      <span class="chip"><button id="btn-photo" class="photo-btn" aria-label="Change your photo"><span id="my-avatar" class="avatar small"></span></button><input id="photo-input" type="file" accept="image/*" hidden><span id="me-name"></span><button id="btn-logout" class="link">Log out</button></span>
     </header>
 
     <div id="panel-unpaired" class="page">
@@ -143,11 +144,11 @@
         <button id="btn-fit" class="round" aria-label="Show both of you">⛶</button>
         <div class="sheet">
           <div class="person">
-            <div id="partner-avatar" class="avatar"></div>
-            <div>
-              <h2 class="partner-name"></h2>
-              <p id="partner-status" class="hint"></p>
-            </div>
+            <button id="btn-activity" class="person-tap" aria-label="Show activity">
+              <span id="partner-avatar" class="avatar"></span>
+              <span><b class="partner-name"></b><span id="partner-status" class="hint"></span><span class="tap-hint">Tap for activity ›</span></span>
+            </button>
+            <button id="btn-chat" class="chat-btn" aria-label="Messages">💬<span id="unread" class="unread" hidden></span></button>
           </div>
           <div class="stats">
             <div><b id="distance">–</b><span>apart</span></div>
@@ -158,6 +159,28 @@
           <button id="btn-pause" class="primary"></button>
           <button id="btn-disconnect" class="link danger">Disconnect</button>
         </div>
+      </div>
+
+      <div id="activity" class="drawer" hidden>
+        <div class="drawer-head"><h2 id="activity-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <div class="tabs">
+          <button data-period="1">Daily</button><button data-period="7">Weekly</button><button data-period="30">Monthly</button>
+        </div>
+        <div class="stats">
+          <div><b id="stat-distance">–</b><span>traveled</span></div>
+          <div><b id="stat-places">–</b><span>stops</span></div>
+          <div><b id="stat-longest">–</b><span>longest stop</span></div>
+        </div>
+        <div id="activity-list" class="scroll"></div>
+      </div>
+
+      <div id="chat" class="drawer" hidden>
+        <div class="drawer-head"><h2 id="chat-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <div id="chat-list" class="scroll"></div>
+        <form id="form-chat">
+          <input id="chat-input" maxlength="500" autocomplete="off" placeholder="Message" aria-label="Message">
+          <button class="send" aria-label="Send">➤</button>
+        </form>
       </div>
     </div>
   </section>
