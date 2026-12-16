@@ -58,6 +58,7 @@ v0.1.0  -  2026-12-16
   11:24  CHANGE   Published new database rules for encryption keys and shared details; new chat messages must be encrypted. (database.rules.json, README.md) (Mejez)
   11:24  CHECK    Two-account test passed: encrypted chat, I'm Here, SOS, Places arrival, mood and anniversary. Not tested on real phones. (localhost) (Mejez)
   11:27  CHANGE   Limited the Firebase web API key in Google Cloud to the two sign-in APIs (was 25), after a GitHub secret alert. The key is public by design; log in tested. (Google Cloud console) (Mejez)
+  11:34  CHANGE   Site is live on Vercel (im-here-0w0.vercel.app); log in tested there. Added FIREBASE_DATABASE_URL. Password recovery still needs FIREBASE_SERVICE_ACCOUNT and a redeploy. (Vercel settings) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------
