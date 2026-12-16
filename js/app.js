@@ -46,6 +46,43 @@ const onSubmit = (id, action) => $(id).addEventListener("submit", e => {
 });
 const onClick = (id, action) => $(id).addEventListener("click", e => run(e.currentTarget, action));
 
+/* ---------- password boxes: show/hide and Caps Lock warning ---------- */
+
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+
+document.querySelectorAll('input[type="password"]').forEach(input => {
+  const box = document.createElement("span");
+  box.className = "password-box";
+  input.before(box);
+
+  const eye = document.createElement("button");
+  eye.type = "button";
+  eye.className = "eye";
+  eye.innerHTML = EYE;
+  const setVisible = visible => {
+    input.type = visible ? "text" : "password";
+    eye.classList.toggle("on", visible);
+    eye.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+    eye.setAttribute("aria-pressed", visible);
+  };
+  setVisible(false);
+  eye.addEventListener("click", () => setVisible(input.type === "password"));
+  box.append(input, eye);
+
+  const warning = document.createElement("span");
+  warning.className = "caps";
+  warning.setAttribute("role", "status");
+  warning.textContent = "⚠ Caps Lock is on";
+  warning.hidden = true;
+  box.after(warning);
+
+  const check = e => { if (e.getModifierState) warning.hidden = !e.getModifierState("CapsLock"); };
+  ["keydown", "keyup", "mousedown"].forEach(type => input.addEventListener(type, check));
+  input.addEventListener("blur", () => warning.hidden = true);
+  // Hide the password again once the form is cleared or the screen changes.
+  input.form.addEventListener("reset", () => setVisible(false));
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => setVisible(false)));
+});
 /* ---------- accounts ---------- */
 
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
