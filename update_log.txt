@@ -53,6 +53,11 @@ v0.1.0  -  2026-12-16
   11:09  NEW      Love Taps: emoji buttons on the map (love, hug, kiss, miss you). The emoji travels along the distance line to the partner and is also added to the chat. (index.html, css/style.css, js/features.js, js/app.js) (Mejez)
   11:09  CHECK    Tested with two test accounts: the emoji travels from one dot to the other and appears in the partner's chat. (-) (Mejez)
   11:14  CHANGE   Love Taps now use animated emoji (Google Noto, credited in the README), and the chat says who sent the Love Tap. (js/features.js, css/style.css, README.md) (Mejez)
+  11:24  NEW      Chat, Love Taps and shared details are now end-to-end encrypted, with a security code to compare. Everyone has to log in again once. (js/crypto.js, js/chat.js, js/app.js, js/features.js) (Mejez)
+  11:24  NEW      Added I'm Here, hold-to-send SOS, shared Places with arrive/leave alerts, mood and an anniversary day counter. (js/extras.js, index.html, css/style.css) (Mejez)
+  11:24  CHANGE   Published new database rules for encryption keys and shared details; new chat messages must be encrypted. (database.rules.json, README.md) (Mejez)
+  11:24  CHECK    Two-account test passed: encrypted chat, I'm Here, SOS, Places arrival, mood and anniversary. Not tested on real phones. (localhost) (Mejez)
+  11:27  CHANGE   Limited the Firebase web API key in Google Cloud to the two sign-in APIs (was 25), after a GitHub secret alert. The key is public by design; log in tested. (Google Cloud console) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

@@ -151,3 +151,26 @@ button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 .bubble.tap .tap-icon { display: block; width: 64px; height: 64px; margin: 2px 0; }
 .bubble.mine.tap { text-align: right; }
 .bubble.mine.tap .tap-icon { margin-left: auto; }
+.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 0; }
+.actions button { padding: 8px 2px; border-radius: 16px; background: var(--field); color: var(--text); font-size: .72rem; user-select: none; touch-action: none; }
+.actions i { display: block; font-style: normal; font-size: 1.3rem; }
+.actions #btn-sos { position: relative; overflow: hidden; background: #dc2626; color: #fff; }
+#btn-sos::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
+#btn-sos.holding::after { width: 100%; transition: width 2s linear; }
+.together { display: block; font-size: .75rem; font-weight: 700; color: var(--muted); }
+.bottom .stats { margin-top: 10px; }
+.bottom .stats div { padding: 6px 4px; }
+#chat-secure { margin: 6px 0 0; font-size: .72rem; }
+.bubble.sos, .bubble.mine.sos { background: #dc2626; color: #fff; font-weight: 800; }
+.on-map { display: block; margin-top: 4px; padding: 5px 10px; border-radius: 999px; background: var(--card); color: var(--soft-text); font-size: .75rem; }
+.place { display: flex; gap: 8px; align-items: center; }
+.place .stop { flex: 1; }
+.remove { flex: none; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 50%; background: var(--field); color: var(--muted); }
+.two { display: flex; gap: 8px; margin-bottom: 12px; }
+.two button { margin: 0; padding: 12px; font-size: .85rem; }
+.moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.moods button { padding: 10px; border-radius: 16px; background: var(--field); font-size: 1.6rem; border: 2px solid transparent; }
+.moods button.on { border-color: var(--accent); background: var(--soft); }
+#us { overflow-y: auto; }
+#sos-alert { position: fixed; inset: 0; z-index: 1900; display: grid; place-items: center; padding: 20px; background: rgba(185, 28, 28, .92); }
+#sos-alert .sheet { width: 100%; max-width: 360px; }

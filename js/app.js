@@ -1,6 +1,9 @@
 import { firebaseConfig } from "./config.js";
 import { randomCode, cleanCode, cleanUsername, validUsername, distanceMeters, formatDistance, ago } from "./util.js";
 import { initFeatures, paintAvatar } from "./features.js";
+import { initChat } from "./chat.js";
+import { initExtras } from "./extras.js";
+import { unlockKeys, loadKeys, forgetKeys } from "./crypto.js";
 
 const demo = !firebaseConfig.apiKey;
 const backend = (await import(demo ? "./backend-demo.js" : "./backend-firebase.js")).default;
@@ -9,6 +12,8 @@ const $ = id => document.getElementById(id);
 const DAY = 86400000;
 
 let me = null;          // { uid, username }
+let keys = null;        // my encryption keys
+let loginPassword = null; // held only from log in until the keys are unlocked
 let partner = null;     // { uid, name, paired }
 let sharing = true;
 let myPosition = null;
@@ -49,10 +54,33 @@ const onClick = (id, action) => $(id).addEventListener("click", e => run(e.curre
 
 const features = initFeatures({
   backend, toast, run,
-  getMe: () => me, getPartner: () => partner, getMap: () => map, getMarkers: () => markers,
+  getMe: () => me, getPartner: () => partner, getMap: () => map,
   onPhotos: () => repaintMarkers(),
   onClose: () => map && fitBoth()
 });
+
+let extras = null;
+const chat = initChat({
+  backend, toast, run,
+  getMe: () => me, getPartner: () => partner, getMap: () => map, getMarkers: () => markers, getKeys: () => keys,
+  showSpot: (lat, lng) => features.showSpot(lat, lng),
+  closeSheets: () => features.closeSheets(),
+  onPair: pair => extras?.onPair(pair)
+});
+extras = initExtras({
+  backend, toast, run,
+  getMe: () => me, getPartner: () => partner, getMap: () => map,
+  getPosition: currentPosition,
+  send: payload => chat.send(payload),
+  showSpot: (lat, lng) => features.showSpot(lat, lng),
+  closeSheets: () => features.closeSheets()
+});
+
+function currentPosition() {
+  if (myPosition) return Promise.resolve(myPosition);
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+    p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject, { enableHighAccuracy: true, timeout: 8000 }));
+}
 
 /* ---------- password boxes: show/hide and Caps Lock warning ---------- */
 
@@ -101,7 +129,9 @@ document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", 
 
 onSubmit("form-login", async (f, form) => {
   $("login-notice").hidden = true;
-  await backend.signIn(cleanUsername(f.username), f.password);
+  loginPassword = f.password;
+  try { await backend.signIn(cleanUsername(f.username), f.password); }
+  catch (error) { loginPassword = null; throw error; }
   form.reset();
 });
 
@@ -109,6 +139,7 @@ onSubmit("form-signup", async (f, form) => {
   const username = cleanUsername(f.username);
   if (!validUsername(username)) throw new Error("Username: 3-20 letters, numbers or _.");
   const code = await backend.signUp(username, f.password, f);
+  loginPassword = f.password;
   form.reset();
   showCode(code);
 });
@@ -142,7 +173,10 @@ onSubmit("form-reset", async (f, form) => {
   showCode(newCode);
 });
 
-onClick("btn-logout", () => backend.signOut());
+onClick("btn-logout", async () => {
+  await forgetKeys(me.uid).catch(() => {});
+  await backend.signOut();
+});
 
 backend.onAuth(user => {
   if (user?.uid === me?.uid && me) return;
@@ -164,7 +198,12 @@ async function startSession(uid) {
   if (me?.uid !== uid) return;
   if (newest > mine) return replaced();
   if (newest !== mine) await backend.set(`sessions/${uid}`, mine);
+  const password = loginPassword;
+  loginPassword = null;
+  keys = password ? await unlockKeys(backend, uid, password) : await loadKeys(uid);
   if (me?.uid !== uid) return;
+  if (!keys) return endSession("Please log in again to turn on secure chat.");
+
   stops.session.push(...features.signedIn());
   features.showPhotos();
   stops.session.push(backend.watch(`sessions/${uid}`, value => { if (value > mine) run(null, replaced); }));
@@ -172,9 +211,14 @@ async function startSession(uid) {
   stops.session.push(backend.watch(`sharing/${uid}`, value => { sharing = value !== false; applySharing(); }));
 }
 
-async function replaced() {
+const replaced = () => endSession("You were logged in on another phone. If that was not you, reset your password.");
+
+async function endSession(message) {
+  const uid = me?.uid;
   leaveSession(); // stop sending this phone's location first
+  if (uid) await forgetKeys(uid).catch(() => {});
   await backend.signOut();
+  $("login-notice").textContent = message;
   $("login-notice").hidden = false;
 }
 
@@ -182,6 +226,9 @@ function leaveSession() {
   ["paired", "partner", "invite", "session"].forEach(stop);
   stopTracking();
   features.reset(true);
+  chat.reset();
+  extras.reset();
+  keys = null;
   partner = null;
   myPosition = null;
   resetInviteBox();
@@ -196,6 +243,8 @@ async function onMyLink(uid) {
   stop("paired");
   stopTracking();
   features.reset();
+  chat.reset();
+  extras.reset();
   partner = null;
   if (!uid) {
     panel("unpaired");
@@ -337,7 +386,7 @@ function startPaired() {
   new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
   stops.paired.push(backend.watch(`locations/${partner.uid}`, value => { theirPosition = value; render(); }));
   stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
-  stops.paired.push(...features.paired());
+  stops.paired.push(...features.paired(), ...extras.paired(), ...chat.paired());
   applySharing();
 }
 
@@ -372,8 +421,10 @@ async function sendPosition({ latitude, longitude, accuracy }) {
   if (sharing && partner?.paired) {
     await backend.set(`locations/${me.uid}`, myPosition);
     await features.record(myPosition);
+    extras.onPosition(myPosition);
   }
 }
+
 
 // Phones send nothing while standing still, so repeat the last position once a minute.
 setInterval(() => {

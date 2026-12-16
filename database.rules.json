@@ -34,8 +34,30 @@
         ".read": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid",
         "$message": {
           ".write": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid && !data.exists() && newData.exists()",
-          ".validate": "newData.child('from').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('time').isNumber()"
+          ".validate": "newData.child('from').val() === auth.uid && newData.child('time').isNumber() && newData.child('iv').isString() && newData.child('data').isString() && newData.child('data').val().length < 4000 && !newData.child('text').exists() && !newData.child('tap').exists()"
         }
+      }
+    },
+    "keys": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".write": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.child('iv').isString() && newData.child('data').isString() && newData.child('publicKey').isString()"
+      }
+    },
+    "publicKeys": {
+      "$uid": {
+        ".read": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && (auth.uid === $uid || (root.child('links').child($uid).val() === auth.uid && root.child('links').child(auth.uid).val() === $uid))",
+        ".write": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.isString() && newData.val().length < 200"
+      }
+    },
+    "pairs": {
+      "$pair": {
+        ".read": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid",
+        "places": { "$id": { ".write": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid", ".validate": "newData.child('iv').isString() && newData.child('data').isString() && newData.child('data').val().length < 1000" } },
+        "mood": { "$uid": { ".write": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid", ".validate": "newData.child('iv').isString() && newData.child('data').isString() && newData.child('data').val().length < 1000" } },
+        "anniversary": { ".write": "auth != null && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && ($pair === auth.uid + '_' + root.child('links').child(auth.uid).val() || $pair === root.child('links').child(auth.uid).val() + '_' + auth.uid) && root.child('links').child(root.child('links').child(auth.uid).val()).val() === auth.uid", ".validate": "newData.child('iv').isString() && newData.child('data').isString() && newData.child('data').val().length < 1000" }
       }
     },
     "names": {

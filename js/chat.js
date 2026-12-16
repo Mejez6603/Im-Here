@@ -1,0 +1,232 @@
+// Encrypted chat, Love Taps, I'm Here and SOS messages.
+import { randomCode } from "./util.js";
+import { sharedKey, seal, open } from "./crypto.js";
+import { tapIcon } from "./features.js";
+
+const $ = id => document.getElementById(id);
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+};
+const clock = time => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const DAY = 86400000;
+
+export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKeys, toast, run, showSpot, closeSheets, onPair }) {
+  let pair = null;      // { key, code } shared with the partner
+  let raw = [];         // [id, stored message], oldest first
+  let messages = [];    // the same, decrypted
+  let seen = null;      // ids already handled; null until the first load
+  let version = 0;
+  let lastTap = 0;
+
+  const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
+  const flag = name => `imhere_${name}_${getMe().uid}_${chatKey()}`;
+  const paired = () => Boolean(getMe() && getPartner()?.paired);
+
+  // Sends { type, ... } to the partner, encrypted.
+  async function send(payload) {
+    if (!paired()) return;
+    if (!pair) throw new Error(`${getPartner().name} needs to log in again before you can send secure messages.`);
+    const from = getMe().uid, time = Date.now();
+    const box = await seal(pair.key, payload, `${from}|${time}`);
+    await backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from, time, ...box });
+  }
+
+  async function refresh() {
+    const current = ++version;
+    const list = await Promise.all(raw.map(async ([id, m]) => {
+      if (m.text) return { id, from: m.from, time: m.time, type: m.tap ? "tap" : "text", text: m.text, plain: true };
+      const body = pair && await open(pair.key, m, `${m.from}|${m.time}`);
+      return { id, from: m.from, time: m.time, ...(body || { type: "locked" }) };
+    }));
+    if (current !== version || !paired()) return;
+    messages = list;
+    render();
+    react();
+  }
+
+  /* ---------- showing messages ---------- */
+
+  const partnerName = () => getPartner().name;
+  const who = m => m.from === getMe().uid ? "You" : partnerName();
+
+  function mapButton(m) {
+    const button = el("button", "on-map", "Show on map");
+    button.addEventListener("click", () => showSpot(m.lat, m.lng));
+    return button;
+  }
+
+  function bubbleFor(m) {
+    const mine = m.from === getMe().uid;
+    const bubble = el("div", `bubble ${mine ? "mine" : ""} ${m.type}`);
+    if (m.type === "tap") {
+      bubble.append(el("small", "", mine ? `You sent ${partnerName()} a Love Tap` : `${partnerName()} sent you a Love Tap`), tapIcon(m.text));
+    } else if (m.type === "here") {
+      bubble.append(el("span", "", `📍 ${who(m)}: I'm here!`));
+    } else if (m.type === "sos") {
+      bubble.append(el("span", "", `🆘 SOS from ${mine ? "you" : partnerName()}`));
+    } else if (m.type === "place") {
+      bubble.append(el("span", "", `🏠 ${who(m)} ${m.action} ${m.place}`));
+    } else if (m.type === "locked") {
+      bubble.append(el("span", "", "🔒 This message cannot be opened on this account."));
+    } else {
+      bubble.append(el("span", "", m.text));
+    }
+    if (m.lat != null) bubble.append(mapButton(m));
+    bubble.append(el("time", "", (m.plain ? "not encrypted · " : "") + clock(m.time)));
+    return bubble;
+  }
+
+  function render() {
+    if (!paired()) return;
+    const list = $("chat-list");
+    list.textContent = "";
+    $("chat-secure").textContent = pair
+      ? `🔒 End-to-end encrypted · security code ${pair.code}`
+      : `${partnerName()} needs to log in again to turn on secure chat.`;
+    if (!messages.length) list.append(el("p", "hint", `Say hi to ${partnerName()} 👋`));
+    messages.forEach(m => list.append(bubbleFor(m)));
+    list.scrollTop = list.scrollHeight;
+    // Pictures load after this, so stay at the newest message.
+    list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
+    badge();
+  }
+
+  function badge() {
+    if (!paired()) return;
+    if (!$("chat").hidden && messages.length) localStorage.setItem(flag("read"), messages.at(-1).time);
+    const read = Number(localStorage.getItem(flag("read")) || 0);
+    const unread = messages.filter(m => m.from !== getMe().uid && m.time > read).length;
+    $("unread").hidden = !unread;
+    $("unread").textContent = unread;
+  }
+
+  /* ---------- what happens when a message arrives ---------- */
+
+  // Flies the emoji from the sender to the receiver along the distance line.
+  function fly(emoji, mine) {
+    const map = getMap(), markers = getMarkers();
+    if (!map) return;
+    // If the page is in the background, play it when the person comes back.
+    if (document.hidden) return document.addEventListener("visibilitychange", () => paired() && fly(emoji, mine), { once: true });
+    const from = markers[mine ? "me" : "them"], to = markers[mine ? "them" : "me"];
+    const size = map.getSize();
+    const bottom = { x: size.x / 2, y: size.y * .65 }, top = { x: size.x / 2, y: size.y * .2 };
+    // The trip itself is the message, so it always moves. "Reduce motion" gets one emoji and no bounce.
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (let i = 0; i < (calm ? 1 : 3); i++) {
+      const flyer = el("div", "flyer");
+      flyer.append(tapIcon(emoji));
+      $("panel-paired").append(flyer);
+      const start = performance.now() + i * 220;
+      const step = now => {
+        const t = Math.max(0, Math.min(1, (now - start) / 1800));
+        // Read the dots every frame, so zooming or moving the map keeps the path right.
+        const a = from && to ? map.latLngToContainerPoint(from.getLatLng()) : bottom;
+        const b = from && to ? map.latLngToContainerPoint(to.getLatLng()) : top;
+        const p = t * t * (3 - 2 * t);
+        const pop = !calm && t > .85 ? 1 + (t - .85) * 5 : 1;
+        flyer.style.transform = `translate(${a.x + (b.x - a.x) * p}px, ${a.y + (b.y - a.y) * p}px) translate(-50%, -50%) scale(${pop})`;
+        flyer.style.opacity = now < start ? 0 : t > .9 ? (1 - t) * 10 : 1;
+        if (t < 1 && flyer.isConnected) requestAnimationFrame(step); else flyer.remove();
+      };
+      requestAnimationFrame(step);
+    }
+  }
+
+  function showSos(m) {
+    $("sos-text").textContent = `${partnerName()} sent an SOS at ${clock(m.time)}.`;
+    $("sos-map").hidden = m.lat == null;
+    $("sos-map").onclick = () => { dismiss(); showSpot(m.lat, m.lng); };
+    $("sos-ok").onclick = () => dismiss();
+    const dismiss = () => { localStorage.setItem(flag("sos"), m.time); $("sos-alert").hidden = true; };
+    $("sos-alert").hidden = false;
+    navigator.vibrate?.([500, 200, 500, 200, 500]);
+  }
+
+  // Taps fly, SOS opens a warning, arrivals show a short note.
+  function react() {
+    const first = seen === null;
+    const fresh = messages.filter(m => m.type !== "locked" && !seen?.has(m.id));
+    if (messages.some(m => m.type === "locked") && !pair) return; // wait for the key
+    seen = new Set(messages.map(m => m.id));
+
+    const sos = messages.filter(m => m.type === "sos" && m.from !== getMe().uid && m.time > Date.now() - DAY).at(-1);
+    if (sos && sos.time > Number(localStorage.getItem(flag("sos")) || 0) && $("sos-alert").hidden) showSos(sos);
+
+    if (!first) {
+      const news = fresh.filter(m => m.from !== getMe().uid && (m.type === "place" || m.type === "here")).at(-1);
+      if (news) toast(news.type === "here" ? `📍 ${partnerName()}: I'm here!` : `🏠 ${partnerName()} ${news.action} ${news.place}`);
+    }
+
+    const played = Number(localStorage.getItem(flag("tap")) || 0);
+    const taps = fresh.filter(m => m.type === "tap" && m.time > played && !(first && m.from === getMe().uid)).slice(-3);
+    if (!taps.length) return;
+    localStorage.setItem(flag("tap"), taps.at(-1).time);
+    // On first load, wait for both dots to appear on the map.
+    taps.forEach((m, i) => setTimeout(() => paired() && fly(m.text, m.from === getMe().uid), (first ? 3000 : 0) + i * 900));
+  }
+
+  /* ---------- buttons ---------- */
+
+  document.querySelectorAll("[data-tap]").forEach(button => {
+    button.replaceChildren(tapIcon(button.dataset.tap));
+    button.addEventListener("click", () => {
+      // Restart the little jump on every tap.
+      button.classList.remove("sent");
+      void button.offsetWidth;
+      button.classList.add("sent");
+      if (Date.now() - lastTap < 800) return;
+      lastTap = Date.now();
+      run(null, () => send({ type: "tap", text: button.dataset.tap }));
+    });
+  });
+
+  $("btn-chat").addEventListener("click", () => {
+    closeSheets();
+    $("chat").hidden = false;
+    $("chat-title").textContent = partnerName();
+    render();
+    $("chat-input").focus();
+  });
+
+  $("form-chat").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("chat-input").value.trim();
+    if (!text) return;
+    run(null, async () => {
+      await send({ type: "text", text });
+      $("chat-input").value = "";
+    });
+  });
+
+  return {
+    send,
+    paired() {
+      return [
+        backend.watch(`publicKeys/${getPartner().uid}`, theirs => run(null, async () => {
+          pair = theirs && getKeys() ? await sharedKey(getKeys(), theirs) : null;
+          onPair(pair);
+          await refresh();
+        })),
+        backend.watch(`chats/${chatKey()}`, value => {
+          raw = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
+          run(null, refresh);
+        }, 100)
+      ];
+    },
+    reset() {
+      version++;
+      pair = null;
+      raw = [];
+      messages = [];
+      seen = null;
+      onPair(null);
+      $("unread").hidden = true;
+      $("sos-alert").hidden = true;
+      document.querySelectorAll(".flyer").forEach(f => f.remove());
+    }
+  };
+}

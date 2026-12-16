@@ -1,5 +1,5 @@
 // Chat, partner activity (location history) and profile photos.
-import { randomCode, distanceMeters, formatDistance } from "./util.js";
+import { distanceMeters, formatDistance } from "./util.js";
 
 const DAY = 86400000;
 const KEEP_DAYS = 31;
@@ -64,19 +64,14 @@ export function summarize(points) {
   return { distance, stops };
 }
 
-export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, toast, run, onPhotos, onClose }) {
+export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, onPhotos, onClose }) {
   const photos = { me: null, them: null };
   let stops = [];
   let lastPoint = null;
   let trail = null;
   let period = 1;
-  let messages = [];
   let request = 0;
-  let seen = null;   // chat keys already handled; null until the first load
-  let lastTap = 0;
 
-  const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
-  const readKey = () => `imhere_read_${getMe().uid}_${chatKey()}`;
   const paired = () => Boolean(getMe() && getPartner()?.paired);
 
   function showPhotos() {
@@ -144,8 +139,8 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     if (!paired()) return;
     const partner = getPartner();
     const mine = ++request;
-    $("chat").hidden = true;
-    $("activity").hidden = false;
+    document.querySelectorAll(".drawer").forEach(d => d.hidden = d.id !== "activity");
+
     $("activity-title").textContent = `${partner.name}'s activity`;
     document.querySelectorAll("[data-period]").forEach(b => b.classList.toggle("on", Number(b.dataset.period) === period));
     $("activity-list").textContent = "Loading…";
@@ -178,13 +173,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
       const row = el("button", "stop");
       const name = el("b", "", "Finding place name…");
       row.append(name, el("span", "", `${clock(stop.from)} – ${clock(stop.to)} · ${duration(stop.to - stop.from)}`));
-      row.addEventListener("click", () => {
-        closeSheets(); // show the place, not the panel over it
-        getMap().setView([stop.lat, stop.lng], 17, { animate: false });
-        const pin = window.L.circleMarker([stop.lat, stop.lng], { radius: 12, color: "#8b5cf6", weight: 4, fillOpacity: .3 }).addTo(getMap());
-        setTimeout(() => pin.remove(), 8000);
-        toast("Tap ⛶ to see you both again.");
-      });
+      row.addEventListener("click", () => showSpot(stop.lat, stop.lng));
       list.append(row);
       waiting.push([stop, name]);
     });
@@ -196,9 +185,17 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
 
   function closeSheets() {
     request++;
-    $("activity").hidden = true;
-    $("chat").hidden = true;
+    document.querySelectorAll(".drawer").forEach(d => d.hidden = true);
     hideTrail();
+  }
+
+  // Closes any panel and points at a place on the map.
+  function showSpot(lat, lng) {
+    closeSheets();
+    getMap().setView([lat, lng], 17, { animate: false });
+    const pin = window.L.circleMarker([lat, lng], { radius: 12, color: "#8b5cf6", weight: 4, fillOpacity: .3 }).addTo(getMap());
+    setTimeout(() => pin.remove(), 8000);
+    toast("Use the fit button to see you both again.");
   }
 
   $("btn-activity").addEventListener("click", () => run(null, openActivity));
@@ -207,117 +204,6 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     run(null, openActivity);
   }));
   document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => { closeSheets(); onClose(); }));
-
-  /* ---------- Love Taps ---------- */
-
-  // Flies the emoji from the sender to the receiver along the distance line.
-  function fly(emoji, mine) {
-    const map = getMap(), markers = getMarkers();
-    if (!map) return;
-    // If the page is in the background, play it when the person comes back.
-    if (document.hidden) return document.addEventListener("visibilitychange", () => paired() && fly(emoji, mine), { once: true });
-    const from = markers[mine ? "me" : "them"], to = markers[mine ? "them" : "me"];
-    const size = map.getSize();
-    const bottom = { x: size.x / 2, y: size.y * .65 }, top = { x: size.x / 2, y: size.y * .2 };
-    // The trip itself is the message, so it always moves. "Reduce motion" gets one emoji and no bounce.
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    for (let i = 0; i < (calm ? 1 : 3); i++) {
-      const flyer = el("div", "flyer");
-      flyer.append(tapIcon(emoji));
-      $("panel-paired").append(flyer);
-      const start = performance.now() + i * 220;
-      const step = now => {
-        const t = Math.max(0, Math.min(1, (now - start) / 1800));
-        // Read the dots every frame, so zooming or moving the map keeps the path right.
-        const a = from && to ? map.latLngToContainerPoint(from.getLatLng()) : bottom;
-        const b = from && to ? map.latLngToContainerPoint(to.getLatLng()) : top;
-        const p = t * t * (3 - 2 * t);
-        const pop = !calm && t > .85 ? 1 + (t - .85) * 5 : 1;
-        flyer.style.transform = `translate(${a.x + (b.x - a.x) * p}px, ${a.y + (b.y - a.y) * p}px) translate(-50%, -50%) scale(${pop})`;
-        flyer.style.opacity = now < start ? 0 : t > .9 ? (1 - t) * 10 : 1;
-        if (t < 1 && flyer.isConnected) requestAnimationFrame(step); else flyer.remove();
-      };
-      requestAnimationFrame(step);
-    }
-  }
-
-  // Animates taps that just arrived, or that the partner sent while the app was closed.
-  function playTaps(entries) {
-    const first = seen === null;
-    const fresh = entries.filter(([key]) => !seen?.has(key)).map(([, m]) => m);
-    seen = new Set(entries.map(([key]) => key));
-    const flag = `imhere_tap_${getMe().uid}_${chatKey()}`;
-    const played = Number(localStorage.getItem(flag) || 0);
-    const taps = fresh.filter(m => m.tap && m.time > played && !(first && m.from === getMe().uid)).slice(-3);
-    if (!taps.length) return;
-    localStorage.setItem(flag, taps.at(-1).time);
-    // On first load, wait for both dots to appear on the map.
-    taps.forEach((m, i) => setTimeout(() => paired() && fly(m.text, m.from === getMe().uid), (first ? 3000 : 0) + i * 900));
-  }
-
-  document.querySelectorAll("[data-tap]").forEach(button => button.replaceChildren(tapIcon(button.dataset.tap)));
-
-  document.querySelectorAll("[data-tap]").forEach(button => button.addEventListener("click", () => {
-    // Restart the little jump on every tap.
-    button.classList.remove("sent");
-    void button.offsetWidth;
-    button.classList.add("sent");
-    const time = Date.now();
-    if (!paired() || time - lastTap < 800) return;
-    lastTap = time;
-    run(null, () => backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from: getMe().uid, text: button.dataset.tap, time, tap: true }));
-  }));
-
-  /* ---------- chat ---------- */
-
-  function renderChat() {
-    const partner = getPartner();
-    if (!partner) return;
-    const list = $("chat-list");
-    list.textContent = "";
-    if (!messages.length) list.append(el("p", "hint", `Say hi to ${partner.name} 👋`));
-    messages.forEach(m => {
-      const bubble = el("div", `bubble ${m.from === getMe().uid ? "mine" : ""} ${m.tap ? "tap" : ""}`);
-      if (m.tap) {
-        const mine = m.from === getMe().uid;
-        bubble.append(el("small", "", mine ? `You sent ${partner.name} a Love Tap` : `${partner.name} sent you a Love Tap`), tapIcon(m.text));
-      } else {
-        bubble.append(el("span", "", m.text));
-      }
-      bubble.append(el("time", "", clock(m.time)));
-      list.append(bubble);
-    });
-    list.scrollTop = list.scrollHeight;
-    // Pictures load after this, so stay at the newest message.
-    list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
-    badge();
-  }
-
-  function badge() {
-    if (!paired()) return;
-    if (!$("chat").hidden && messages.length) localStorage.setItem(readKey(), messages.at(-1).time);
-    const read = Number(localStorage.getItem(readKey()) || 0);
-    const unread = messages.filter(m => m.from !== getMe().uid && m.time > read).length;
-    $("unread").hidden = !unread;
-    $("unread").textContent = unread;
-  }
-
-  $("btn-chat").addEventListener("click", () => {
-    closeSheets();
-    $("chat").hidden = false;
-    $("chat-title").textContent = getPartner().name;
-    renderChat();
-    $("chat-input").focus();
-  });
-
-  $("form-chat").addEventListener("submit", e => {
-    e.preventDefault();
-    const text = $("chat-input").value.trim();
-    if (!text || !paired()) return;
-    $("chat-input").value = "";
-    const time = Date.now();
-    run(null, () => backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from: getMe().uid, text, time }));
-  });
 
   return {
     record,
@@ -328,27 +214,18 @@ export function initFeatures({ backend, getMe, getPartner, getMap, getMarkers, t
     signedIn() {
       return [backend.watch(`avatars/${getMe().uid}`, value => { photos.me = value; showPhotos(); })];
     },
+    closeSheets,
+    showSpot,
     paired() {
       run(null, prune);
-      return [
-        backend.watch(`avatars/${getPartner().uid}`, value => { photos.them = value; showPhotos(); }),
-        backend.watch(`chats/${chatKey()}`, value => {
-          const entries = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
-          messages = entries.map(([, m]) => m);
-          renderChat();
-          playTaps(entries);
-        }, 100)
-      ];
+      return [backend.watch(`avatars/${getPartner().uid}`, value => { photos.them = value; showPhotos(); })];
     },
     reset(everything) {
       closeSheets();
-      messages = [];
-      seen = null;
-      document.querySelectorAll(".flyer").forEach(f => f.remove());
       lastPoint = null;
       photos.them = null;
       if (everything) photos.me = null;
-      $("unread").hidden = true;
+
     }
   };
 }

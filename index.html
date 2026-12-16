@@ -29,7 +29,7 @@
       <p>Always close, even when apart.</p>
     </div>
     <div class="sheet">
-      <p id="login-notice" class="alert" role="alert" hidden>You were logged in on another phone. If that was not you, reset your password.</p>
+      <p id="login-notice" class="alert" role="alert" hidden></p>
       <form id="form-login">
         <label class="field">Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
         <label class="field">Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -154,7 +154,7 @@
           <div class="person">
             <button id="btn-activity" class="person-tap" aria-label="Show activity">
               <span id="partner-avatar" class="avatar"></span>
-              <span><b class="partner-name"></b><span id="partner-status" class="hint"></span><span class="tap-hint">Tap for activity ›</span></span>
+              <span><b><span class="partner-name"></span> <span id="partner-mood"></span></b><span id="partner-status" class="hint"></span><span id="together" class="together" hidden></span><span class="tap-hint">Tap for activity ›</span></span>
             </button>
             <button id="btn-chat" class="chat-btn" aria-label="Messages">💬<span id="unread" class="unread" hidden></span></button>
           </div>
@@ -162,6 +162,12 @@
             <div><b id="distance">–</b><span>apart</span></div>
             <div><b id="battery">–</b><span>battery</span></div>
             <div><b id="accuracy">–</b><span>accuracy</span></div>
+          </div>
+          <div class="actions">
+            <button id="btn-here"><i>📍</i>I'm Here</button>
+            <button id="btn-places"><i>🏠</i>Places</button>
+            <button id="btn-us"><i>💞</i>Us</button>
+            <button id="btn-sos" aria-label="SOS, hold for two seconds"><i>🆘</i>Hold SOS</button>
           </div>
           <p id="my-status" class="hint"></p>
           <button id="btn-pause" class="primary"></button>
@@ -182,8 +188,36 @@
         <div id="activity-list" class="scroll"></div>
       </div>
 
+      <div id="places" class="drawer" hidden>
+        <div class="drawer-head"><h2>Places</h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <p class="hint">You both see these, and each of you is told when the other arrives or leaves. It works only while their app is open.</p>
+        <form id="form-place">
+          <label class="field">Name <input id="place-name" maxlength="30" placeholder="Home, Work, School..."></label>
+          <div class="two"><button class="soft">Use where I am</button><button type="button" id="btn-place-center" class="soft">Use map center</button></div>
+        </form>
+        <div id="place-list" class="scroll"></div>
+      </div>
+
+      <div id="us" class="drawer" hidden>
+        <div class="drawer-head"><h2>Us</h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <h3>My mood</h3>
+        <div class="moods">
+          <button data-mood="😊">😊</button>
+          <button data-mood="🥰">🥰</button>
+          <button data-mood="😴">😴</button>
+          <button data-mood="💼">💼</button>
+          <button data-mood="🍔">🍔</button>
+          <button data-mood="😢">😢</button>
+          <button data-mood="😠">😠</button>
+          <button data-mood="🤒">🤒</button>
+        </div>
+        <h3>Our anniversary</h3>
+        <label class="field">The day you became a couple <input id="anniversary" type="date"></label>
+      </div>
+
       <div id="chat" class="drawer" hidden>
         <div class="drawer-head"><h2 id="chat-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <p id="chat-secure" class="hint"></p>
         <div id="chat-list" class="scroll"></div>
         <form id="form-chat">
           <input id="chat-input" maxlength="500" autocomplete="off" placeholder="Message" aria-label="Message">
@@ -192,6 +226,16 @@
       </div>
     </div>
   </section>
+
+  <div id="sos-alert" role="alertdialog" aria-labelledby="sos-title" hidden>
+    <div class="sheet center">
+      <div class="big-icon pulse">🆘</div>
+      <h2 id="sos-title">SOS</h2>
+      <p id="sos-text"></p>
+      <button id="sos-map" class="primary">Show on map</button>
+      <button id="sos-ok" class="soft">I saw it</button>
+    </div>
+  </div>
 
   <div id="toast" role="status" hidden></div>
 
