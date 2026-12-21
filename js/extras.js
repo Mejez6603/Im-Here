@@ -1,6 +1,7 @@
 // I'm Here, SOS, shared places, profile (mood, birthday, about me), calendar and the anniversary counter.
 import { randomCode, distanceMeters } from "./util.js";
 import { seal, open } from "./crypto.js";
+import { fillForm, readForm, showProfiles, clearProfiles } from "./profile.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -38,12 +39,12 @@ function nextMonthly(text) {
 const ENTER = 150;  // metres from a place that counts as arriving
 const LEAVE = 250;  // further than this counts as leaving, so GPS jitter does not flap
 
-export function initExtras({ backend, getMe, getPartner, getMap, getPosition, send, toast, run, closeSheets, showSpot }) {
+export function initExtras({ backend, getMe, getPartner, getMap, getPosition, send, toast, run, closeSheets, showSpot, onName }) {
   let pair = null;
   let stored = null;        // the pair's node as saved (encrypted)
   let places = [];          // [{ id, name, lat, lng }]
   let version = 0;
-  let mine = {};            // my profile: { mood, birthday, about }
+  let mine = {};            // my profile, see profile.js
   let theirs = {};          // my partner's profile
   let anniversary = null;   // "YYYY-MM-DD"
   let month = thisMonth();  // month shown in the calendar
@@ -85,10 +86,12 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
     document.querySelectorAll("[data-mood]").forEach(b => b.classList.toggle("on", b.dataset.mood === myProfile.mood));
     $("anniversary").value = date || "";
     $("profile-name").textContent = getMe().username;
-    if (!document.activeElement?.closest("#form-profile")) {
-      $("profile-birthday").value = myProfile.birthday || "";
-      $("profile-about").value = myProfile.about || "";
-    }
+    // Do not overwrite what you are typing.
+    if ($("profile").hidden || !document.activeElement?.closest("#form-profile")) fillForm(myProfile);
+    // Your partner is shown by the nickname they chose.
+    const shown = theirProfile.nickname || getPartner().username;
+    if (getPartner().name !== shown) onName(shown);
+    showProfiles(myProfile, theirProfile, shown);
     const days = date ? Math.floor((startOfDay(new Date()) - new Date(`${date}T00:00`)) / DAY_MS) : null;
     $("together").hidden = days === null || days < 0;
     $("together").textContent = days >= 0 ? `\u{1F49E} ${days} ${days === 1 ? "day" : "days"} together` : "";
@@ -181,9 +184,9 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
     for (const event of events) await send(event);
   }
 
-  /* ---------- profile: mood, birthday, about me ---------- */
+  /* ---------- profile ---------- */
 
-  // Mood, birthday and the "about me" line are saved together as one encrypted profile.
+  // The whole profile, mood included, is saved as one encrypted value.
   async function saveMine(patch) {
     const next = { ...mine, ...patch };
     for (const key of Object.keys(next)) if (!next[key]) delete next[key];
@@ -197,9 +200,9 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
   $("form-profile").addEventListener("submit", e => {
     e.preventDefault();
     run(e.submitter, async () => {
-      const birthday = $("profile-birthday").value;
+      const values = readForm(), birthday = values.birthday;
       if (birthday && new Date(`${birthday}T00:00`) > new Date()) throw new Error("Pick a birthday in the past.");
-      await saveMine({ birthday, about: $("profile-about").value.trim().slice(0, 80) });
+      await saveMine(values);
       toast("Profile saved.");
     });
   });
@@ -296,6 +299,7 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
     openDrawer("us")();
   });
   $("btn-profile").addEventListener("click", () => { if (paired()) openDrawer("profile")(); });
+  $("btn-their-profile").addEventListener("click", openDrawer("their"));
 
   return {
     onPosition: position => run(null, () => onPosition(position)),
@@ -313,6 +317,7 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
       $("partner-mood").textContent = "";
       $("partner-note").hidden = true;
       $("together").hidden = true;
+      clearProfiles();
     }
   };
 }

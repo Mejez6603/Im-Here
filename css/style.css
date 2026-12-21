@@ -261,3 +261,33 @@ button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 .dots span { width: 8px; height: 8px; border-radius: 99px; background: var(--muted); opacity: .35; transition: width .2s, opacity .2s; }
 .dots span.on { width: 22px; background: var(--accent); opacity: 1; }
 #btn-intro-next { width: calc(100% - 48px); max-width: 392px; margin: 0; }
+
+/* Profile. */
+select, textarea { display: block; width: 100%; margin-top: 6px; padding: 14px 16px; font: 500 1rem inherit; font-family: inherit; border: 2px solid transparent; border-radius: 16px; background: var(--field); color: var(--text); outline: none; }
+textarea { resize: vertical; }
+select:focus, textarea:focus { border-color: var(--accent); }
+.swatches { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 10px; }
+.swatches legend { font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.swatches input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.swatch { display: block; width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; background-clip: padding-box; cursor: pointer; }
+.swatch.none { background: conic-gradient(#2f7bff, #ff4d7d, #2f7bff) padding-box; }
+.swatches input:checked + .swatch { box-shadow: 0 0 0 3px var(--text); }
+.swatches input:focus-visible + .swatch { outline: 3px solid var(--accent2); outline-offset: 4px; }
+details { margin-bottom: 10px; border-radius: 16px; border: 2px solid var(--field); padding: 0 12px; }
+summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+details .field:first-of-type { margin-top: 2px; }
+#form-profile .primary { margin-top: 4px; }
+#their-profile dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+#their-profile dt { color: var(--muted); font-size: .85rem; }
+#their-profile dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.person .round.small { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: var(--field); box-shadow: none; font-size: 1.1rem; text-decoration: none; }
+.person-tap { min-width: 0; }
+a.soft { text-align: center; text-decoration: none; box-sizing: border-box; }
+
+/* Each person's chosen color on the map dot and picture. */
+.marker.me { background: var(--me-color, #2f7bff); border-color: var(--me-color, #fff); }
+.marker.them { background: var(--them-color, linear-gradient(135deg, var(--accent), var(--accent2))); border-color: var(--them-color, #fff); }
+.marker.me::after { color: var(--me-color, #2f7bff); }
+.marker.them::after { color: var(--them-color, var(--accent)); }
+#partner-avatar { background: var(--them-color, linear-gradient(135deg, var(--accent), var(--accent2))); box-shadow: 0 0 0 3px var(--them-color, transparent); }
+#my-avatar, #profile-avatar { background: var(--me-color, linear-gradient(135deg, var(--accent), var(--accent2))); box-shadow: 0 0 0 2px var(--me-color, transparent); }

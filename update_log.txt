@@ -76,6 +76,10 @@ v0.1.0  -  2026-12-16
   01:36  CHECK    Photo sent between two test accounts in the browser (13 MB picture arrived as 245 KB). Not tried on a real phone. (localhost) (Mejez)
   01:45  NEW      Splash screen with the animated Mejez Studio signature at every start, and three intro slides the first time on a phone. (index.html, js/intro.js, img/splash.gif, css/style.css) (Mejez)
   01:45  CHECK    Splash and slides tested in the browser at phone size. Not tried on a real phone. (localhost) (Mejez)
+  02:09  NEW      More in profiles: nickname, phone with Call buttons, map color, favorites, gift wishlist, sizes, love language, blood type and allergies (also shown on SOS). Partner profile screen. Encrypted. (js/profile.js, js/extras.js, js/app.js, js/chat.js, index.html, css/style.css) (Mejez)
+  02:09  CHANGE   Database rule for the profile allows 6000 characters instead of 1000. Not published to Firebase yet. (database.rules.json) (Mejez)
+  02:09  CHECK    Tested with two accounts in the browser using short entries. Not tried on a real phone. (localhost) (Mejez)
+  02:18  CHECK    Published the 6000 character profile limit to Firebase. A completely filled profile saved and showed on the partner screen. (database.rules.json) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

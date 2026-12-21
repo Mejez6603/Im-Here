@@ -73,8 +73,20 @@ extras = initExtras({
   getPosition: currentPosition,
   send: payload => chat.send(payload),
   showSpot: (lat, lng) => features.showSpot(lat, lng),
-  closeSheets: () => features.closeSheets()
+  closeSheets: () => features.closeSheets(),
+  onName: showPartnerName
 });
+
+// The nickname your partner chose replaces their username on screen.
+function showPartnerName(name) {
+  partner.name = name;
+  document.querySelectorAll(".partner-name").forEach(el => el.textContent = name);
+  if (markers.them) markers.them.getElement().querySelector(".marker").title = name;
+  features.showPhotos();
+  repaintMarkers();
+  chat.refresh();
+  render();
+}
 
 function currentPosition() {
   if (myPosition) return Promise.resolve(myPosition);
@@ -259,7 +271,7 @@ async function onMyLink(uid) {
   stop("invite");
   resetInviteBox();
   const name = await backend.get(`names/${uid}`) || "your partner";
-  partner = { uid, name, paired: false };
+  partner = { uid, name, username: name, paired: false };
   document.querySelectorAll(".partner-name").forEach(el => el.textContent = name);
   features.showPhotos();
   stops.partner.push(backend.watch(`links/${uid}`, theirs => run(null, () => onTheirLink(theirs))));

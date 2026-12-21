@@ -182,6 +182,8 @@
               <span id="partner-avatar" class="avatar"></span>
               <span><b><span class="partner-name"></span> <span id="partner-mood"></span></b><span id="partner-status" class="hint"></span><span id="together" class="together" hidden></span><span id="partner-note" class="partner-note" hidden></span><span class="tap-hint">Tap for activity ›</span></span>
             </button>
+            <a class="round small" data-call aria-label="Call" hidden>📞</a>
+            <button id="btn-their-profile" class="round small" aria-label="Partner profile">👤</button>
           </div>
           <div class="stats">
             <div><b id="distance">–</b><span>apart</span></div>
@@ -232,12 +234,40 @@
             <div><b id="profile-name"></b><br><button id="btn-photo" class="soft">Change photo</button><button id="btn-photo-clear" class="link">Remove photo</button></div>
           </div>
           <form id="form-profile">
-            <label class="field">Birthday <input id="profile-birthday" name="birthday" type="date"></label>
-            <label class="field">About me <input id="profile-about" name="about" maxlength="80" placeholder="A short line for your partner"></label>
+              <label class="field">Nickname <input name="nickname" maxlength="20" placeholder="What your partner sees" autocomplete="off"></label>
+              <label class="field">Birthday <input id="profile-birthday" name="birthday" type="date"></label>
+              <label class="field">About me <input id="profile-about" name="about" maxlength="80" placeholder="A short line for your partner"></label>
+              <label class="field">Phone number <input name="phone" type="tel" maxlength="20" placeholder="Adds a Call button for your partner"></label>
+              <fieldset class="swatches"><legend>My color on the map</legend><label><input type="radio" name="color" value="" checked><span class="swatch none" title="Default"></span></label><label><input type="radio" name="color" value="#ff4d7d" aria-label="Color #ff4d7d"><span class="swatch" style="background:#ff4d7d"></span></label><label><input type="radio" name="color" value="#8b5cf6" aria-label="Color #8b5cf6"><span class="swatch" style="background:#8b5cf6"></span></label><label><input type="radio" name="color" value="#2f7bff" aria-label="Color #2f7bff"><span class="swatch" style="background:#2f7bff"></span></label><label><input type="radio" name="color" value="#12b886" aria-label="Color #12b886"><span class="swatch" style="background:#12b886"></span></label><label><input type="radio" name="color" value="#f59f00" aria-label="Color #f59f00"><span class="swatch" style="background:#f59f00"></span></label><label><input type="radio" name="color" value="#fa5252" aria-label="Color #fa5252"><span class="swatch" style="background:#fa5252"></span></label></fieldset>
+              <details><summary>Favorites</summary>
+              <label class="field">Food <input name="favFood" maxlength="30" placeholder="" autocomplete="off"></label>
+              <label class="field">Drink <input name="favDrink" maxlength="30" placeholder="" autocomplete="off"></label>
+              <label class="field">Color <input name="favColor" maxlength="30" placeholder="" autocomplete="off"></label>
+              <label class="field">Flower <input name="favFlower" maxlength="30" placeholder="" autocomplete="off"></label>
+              </details>
+              <details><summary>Gift wishlist and sizes</summary>
+              <label class="field">Wishlist <textarea name="wishlist" maxlength="200" rows="3" placeholder="Things you would love to get"></textarea></label>
+              <label class="field">Shirt size <input name="shirt" maxlength="10" placeholder="M" autocomplete="off"></label>
+              <label class="field">Shoe size <input name="shoe" maxlength="10" placeholder="US 8" autocomplete="off"></label>
+              <label class="field">Ring size <input name="ring" maxlength="10" placeholder="6" autocomplete="off"></label>
+              </details>
+              <details><summary>Love language</summary>
+              <label class="field">I feel loved through <select name="love"><option value="">Not set</option><option>Words of affirmation</option><option>Quality time</option><option>Receiving gifts</option><option>Acts of service</option><option>Physical touch</option></select></label>
+              </details>
+              <details><summary>Emergency info</summary>
+              <label class="field">Blood type <select name="blood"><option value="">Not set</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+              <label class="field">Food and medicine allergies <input name="allergies" maxlength="100" placeholder="Peanuts, penicillin..." autocomplete="off"></label>
+              <p class="hint">Your partner also sees this on the screen when you send an SOS.</p>
+              </details>
             <button class="primary">Save</button>
           </form>
-          <p class="hint">Only the two of you can read your birthday and about line. They are encrypted.</p>
+          <p class="hint">Only the two of you can read what is here. It is encrypted.</p>
         </div>
+      </div>
+
+      <div id="their" class="drawer" hidden>
+        <div class="drawer-head"><h2 id="their-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <div id="their-profile" class="scroll"></div>
       </div>
 
       <div id="us" class="drawer" hidden>
@@ -282,6 +312,8 @@
       <div class="big-icon pulse">🆘</div>
       <h2 id="sos-title">SOS</h2>
       <p id="sos-text"></p>
+      <p id="sos-medical" class="hint" hidden></p>
+      <a class="soft" data-call hidden>📞 Call now</a>
       <button id="sos-map" class="primary">Show on map</button>
       <button id="sos-ok" class="soft">I saw it</button>
     </div>

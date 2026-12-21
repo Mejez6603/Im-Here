@@ -287,6 +287,12 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   return {
     send,
+    // Redraw after your partner's name changed.
+    refresh() {
+      if (!paired()) return;
+      $("chat-title").textContent = partnerName();
+      render();
+    },
     paired() {
       return [
         backend.watch(`publicKeys/${getPartner().uid}`, theirs => run(null, async () => {
