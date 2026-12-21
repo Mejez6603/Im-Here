@@ -5,7 +5,13 @@
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+// In pieces, because passing a whole photo to one function call overflows.
+const b64 = bytes => {
+  const all = new Uint8Array(bytes);
+  let text = "";
+  for (let i = 0; i < all.length; i += 0x8000) text += String.fromCharCode(...all.subarray(i, i + 0x8000));
+  return btoa(text);
+};
 const unb64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const CURVE = { name: "ECDH", namedCurve: "P-256" };
 

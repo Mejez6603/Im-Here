@@ -33,6 +33,10 @@ The native part keeps sharing your location with the screen off or the app swipe
 Sharing stops when you pause, disconnect or log out. It also stops if the phone is off or offline, or you "Force stop" the app. Some brands (Xiaomi, Oppo, Vivo, Huawei, realme) close background apps: turn on "Autostart" for I'm-Here in the phone settings.
 To host your own copy, change `web_url` in `android/app/build.gradle`.
 
+## Photos
+The camera button in the chat sends a picture. It is shrunk on the phone (about 300 KB at most), end-to-end encrypted and stored in the Realtime Database. The free plan holds 1 GB, so very old photos will eventually need deleting.
+After changing `database.rules.json`, publish it in the Firebase console.
+
 ## Security
 - Chat, Love Taps, I'm Here, SOS, places, mood and the anniversary date are end-to-end encrypted (ECDH P-256 and AES-GCM in the browser). The database stores only scrambled text.
 - Compare the security code at the top of the chat on both phones. It should be the same.

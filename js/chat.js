@@ -21,6 +21,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   let version = 0;
   let lastTap = 0;
   let loaded = false;   // the saved messages have arrived
+  const photos = new Map(); // photo id -> promise of the decrypted picture
 
   const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
   const flag = name => `imhere_${name}_${getMe().uid}_${chatKey()}`;
@@ -48,6 +49,70 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     react();
   }
 
+  /* ---------- photos ---------- */
+
+  const MAX_PHOTO = 400000; // characters, about 300 KB
+
+  // Makes the picture small enough to store and quick to send.
+  async function shrink(file) {
+    const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That file is not a picture."); });
+    const canvas = document.createElement("canvas");
+    for (let side = 1280, quality = .8; ; side = Math.round(side * .8), quality = Math.max(.5, quality - .1)) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff"; // transparent pictures would turn black as JPEG
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL("image/jpeg", quality);
+      if (url.length <= MAX_PHOTO || side < 500) return { url, w: canvas.width, h: canvas.height };
+    }
+  }
+
+  async function sendPhoto(file) {
+    if (!pair) throw new Error(`${getPartner().name} needs to log in again before you can send photos.`);
+    toast("Sending photo...");
+    const { url, w, h } = await shrink(file);
+    const id = `${Date.now()}_${randomCode(6)}`;
+    const box = await seal(pair.key, url, `photo|${id}`);
+    await backend.set(`photos/${chatKey()}/${id}`, { from: getMe().uid, ...box });
+    await send({ type: "photo", photo: id, w, h });
+    toast("Photo sent.");
+  }
+
+  function loadPhoto(id) {
+    if (!photos.has(id)) {
+      const key = pair?.key, path = `photos/${chatKey()}/${id}`;
+      photos.set(id, (async () => {
+        const box = await backend.get(path);
+        const url = box && key ? await open(key, box, `photo|${id}`) : null;
+        return typeof url === "string" && url.startsWith("data:image/jpeg;base64,") ? url : null;
+      })().catch(() => { photos.delete(id); return null; }));
+    }
+    return photos.get(id);
+  }
+
+  function photoFor(m) {
+    const img = el("img", "chat-photo");
+    img.alt = "Photo";
+    if (m.w > 0 && m.h > 0) img.style.aspectRatio = `${Number(m.w)} / ${Number(m.h)}`;
+    loadPhoto(m.photo).then(url => {
+      if (!url) return img.replaceWith(el("span", "", "This photo is no longer available."));
+      img.src = url;
+      img.addEventListener("click", () => { $("viewer-img").src = url; $("viewer").hidden = false; });
+    });
+    return img;
+  }
+
+  $("btn-attach").addEventListener("click", () => $("chat-file").click());
+  $("chat-file").addEventListener("change", e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) run($("btn-attach"), () => sendPhoto(file));
+  });
+  $("viewer").addEventListener("click", () => { $("viewer").hidden = true; $("viewer-img").removeAttribute("src"); });
+
   /* ---------- showing messages ---------- */
 
   const partnerName = () => getPartner().name;
@@ -64,6 +129,8 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const bubble = el("div", `bubble ${mine ? "mine" : ""} ${m.type}`);
     if (m.type === "tap") {
       bubble.append(el("small", "", mine ? `You sent ${partnerName()} a Love Tap` : `${partnerName()} sent you a Love Tap`), tapIcon(m.text));
+    } else if (m.type === "photo") {
+      bubble.append(photoFor(m));
     } else if (m.type === "here") {
       bubble.append(el("span", "", `📍 ${who(m)}: I'm here!`));
     } else if (m.type === "sos") {
@@ -109,6 +176,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   function preview(m) {
     if (m.type === "tap") return `Sent you a Love Tap ${m.text}`;
     if (m.type === "here") return "I'm here!";
+    if (m.type === "photo") return "Sent you a photo";
     if (m.type === "sos") return "SOS! Open the app now.";
     if (m.type === "place") return `${m.action} ${m.place}`;
     return m.text;
@@ -240,6 +308,8 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       messages = [];
       seen = null;
       loaded = false;
+      photos.clear();
+      $("viewer").hidden = true;
       onPair(null);
       $("unread").hidden = true;
       $("sos-alert").hidden = true;

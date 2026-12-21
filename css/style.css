@@ -236,3 +236,11 @@ button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 .cal .day small { display: block; min-height: 1.2em; font-size: .7rem; line-height: 1.2; }
 .cal .day.today { background: var(--soft); color: var(--soft-text); font-weight: 800; }
 .upcoming .stop { cursor: default; }
+
+/* Photos in the chat. */
+.attach { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--field); font-size: 1.2rem; }
+#form-chat input#chat-input { flex: 1; min-width: 0; }
+.chat-photo { display: block; width: 220px; max-width: 100%; max-height: 300px; object-fit: cover; border-radius: 12px; background: rgba(127, 127, 127, .25); cursor: pointer; }
+#viewer { position: fixed; inset: 0; z-index: 1950; display: grid; place-items: center; padding: 12px; background: rgba(0, 0, 0, .92); }
+#viewer img { max-width: 100%; max-height: 94dvh; object-fit: contain; }
+#viewer button { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .18); color: #fff; }
