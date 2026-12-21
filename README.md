@@ -20,7 +20,18 @@ and data stays in that browser. Demo mode does not enforce any security rules.
 
 ## Status
 - Done: accounts, password recovery, pairing, live map, pause and disconnect, encrypted chat, Love Taps, I'm Here, SOS, Places, mood, anniversary (web).
-- Not yet: Android app with background GPS. The web page only tracks while it is open.
+- The web page only tracks while it is open. The Android app also tracks in the background.
+
+## Android app
+The app is a small shell around the website (folder `android/`), so website updates reach it without reinstalling.
+The native part keeps sharing your location with the screen off and shows notifications.
+
+1. Push to GitHub. The "Build Android app" action builds `Im-Here.apk` and publishes it under Releases.
+2. On the phone, download the APK, open it and allow installing from your browser.
+3. Allow location and notifications. Set the app's battery use to "Unrestricted" so Android does not stop it.
+
+Sharing stops if you swipe the app away from the recent apps list or restart the phone, until you open it again.
+To host your own copy, change `web_url` in `android/app/build.gradle`.
 
 ## Security
 - Chat, Love Taps, I'm Here, SOS, places, mood and the anniversary date are end-to-end encrypted (ECDH P-256 and AES-GCM in the browser). The database stores only scrambled text.

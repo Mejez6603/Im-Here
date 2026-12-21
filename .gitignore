@@ -4,3 +4,7 @@ node_modules/
 *serviceAccount*.json
 *firebase-adminsdk*.json
 .claude/settings.local.json
+android/.gradle/
+android/**/build/
+*.keystore
+*.jks

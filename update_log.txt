@@ -66,6 +66,10 @@ v0.1.0  -  2026-12-16
   17:44  NEW      Profile screen (tap your name): change or remove photo, birthday and an about-me line. Your partner sees the about line on their card. Saved encrypted together with the mood. (index.html, js/extras.js, js/features.js, css/style.css) (Mejez)
   17:44  NEW      Us screen now has Coming up (birthdays, anniversary, monthly dates) and a month calendar. A reminder shows when your partner's birthday is today or tomorrow. (js/extras.js, index.html, css/style.css) (Mejez)
   17:44  CHECK    Two-account test passed: card opens from the photo and closes from the map, profile saved and seen by partner, calendar marks. No database rule change was needed. Not tested on real phones. (localhost) (Mejez)
+  00:25  NEW      Android app (folder android/): shows the website full screen, keeps sharing location with the screen off, and notifies about messages in the background. GitHub Actions builds the APK. (android/, .github/workflows/android.yml, README.md) (Mejez)
+  00:25  CHANGE   Website takes location and sends notifications through the phone app when it runs inside it. (js/app.js, js/chat.js) (Mejez)
+  00:25  FIX      Old messages could count as new right after opening the app. (js/chat.js) (Mejez)
+  00:25  CHECK    App hooks tested in the browser with a stand-in. The APK has not been built or tried on a phone yet. (localhost) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

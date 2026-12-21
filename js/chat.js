@@ -20,6 +20,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   let seen = null;      // ids already handled; null until the first load
   let version = 0;
   let lastTap = 0;
+  let loaded = false;   // the saved messages have arrived
 
   const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
   const flag = name => `imhere_${name}_${getMe().uid}_${chatKey()}`;
@@ -105,6 +106,14 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   /* ---------- what happens when a message arrives ---------- */
 
+  function preview(m) {
+    if (m.type === "tap") return `Sent you a Love Tap ${m.text}`;
+    if (m.type === "here") return "I'm here!";
+    if (m.type === "sos") return "SOS! Open the app now.";
+    if (m.type === "place") return `${m.action} ${m.place}`;
+    return m.text;
+  }
+
   // Flies the emoji from the sender to the receiver along the distance line.
   function fly(emoji, mine) {
     const map = getMap(), markers = getMarkers();
@@ -148,10 +157,16 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   // Taps fly, SOS opens a warning, arrivals show a short note.
   function react() {
+    // Before the saved messages arrive the list is empty; old ones must not count as new.
+    if (!loaded) return;
     const first = seen === null;
     const fresh = messages.filter(m => m.type !== "locked" && !seen?.has(m.id));
     if (messages.some(m => m.type === "locked") && !pair) return; // wait for the key
     seen = new Set(messages.map(m => m.id));
+
+    // The Android app shows a notification when this arrives while the app is in the background.
+    const incoming = first ? null : fresh.filter(m => m.from !== getMe().uid).at(-1);
+    if (incoming) window.ImHereNative?.notify(partnerName(), preview(incoming));
 
     const sos = messages.filter(m => m.type === "sos" && m.from !== getMe().uid && m.time > Date.now() - DAY).at(-1);
     if (sos && sos.time > Number(localStorage.getItem(flag("sos")) || 0) && $("sos-alert").hidden) showSos(sos);
@@ -212,6 +227,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
           await refresh();
         })),
         backend.watch(`chats/${chatKey()}`, value => {
+          loaded = true;
           raw = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
           run(null, refresh);
         }, 100)
@@ -223,6 +239,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       raw = [];
       messages = [];
       seen = null;
+      loaded = false;
       onPair(null);
       $("unread").hidden = true;
       $("sos-alert").hidden = true;

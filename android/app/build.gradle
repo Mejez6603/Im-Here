@@ -1,0 +1,39 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "app.imhere"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.imhere"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0"
+        // The website the app shows. Change this if you host your own copy.
+        resValue "string", "web_url", "https://im-here-0w0.vercel.app/"
+    }
+
+    // A fixed signing key lets a new APK install over the old one. Without it, a debug key is used.
+    def keystore = System.getenv("KEYSTORE_FILE")
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias "imhere"
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes {
+            debug { signingConfig signingConfigs.release }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

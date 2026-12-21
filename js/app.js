@@ -401,8 +401,19 @@ function applySharing() {
   render();
 }
 
+// Inside the Android app, the phone itself reads the location, so it keeps working with the screen off.
+const native = () => window.ImHereNative;
+window.imHereLocation = (latitude, longitude, accuracy, battery) => {
+  if (watchId !== null) run(null, () => sendPosition({ latitude, longitude, accuracy }, battery));
+};
+
 function startTracking() {
   if (watchId !== null) return;
+  if (native()) {
+    lastSent = 0;
+    watchId = "app";
+    return native().setTracking(true);
+  }
   if (!navigator.geolocation) return toast("This device cannot share its location.");
   lastSent = 0;
   watchId = navigator.geolocation.watchPosition(
@@ -412,17 +423,19 @@ function startTracking() {
 }
 
 function stopTracking() {
-  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  if (watchId === "app") native()?.setTracking(false);
+  else if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
 }
 
-async function sendPosition({ latitude, longitude, accuracy }) {
+async function sendPosition({ latitude, longitude, accuracy }, nativeBattery) {
   myPosition = { lat: latitude, lng: longitude, acc: Math.round(accuracy), time: Date.now() };
   render();
   if (Date.now() - lastSent < 10000) return;
   lastSent = Date.now();
   const battery = await navigator.getBattery?.().catch(() => null);
   if (battery) myPosition.battery = Math.round(battery.level * 100);
+  else if (nativeBattery >= 0 && nativeBattery <= 100) myPosition.battery = nativeBattery;
   if (sharing && partner?.paired) {
     await backend.set(`locations/${me.uid}`, myPosition);
     await features.record(myPosition);
