@@ -77,6 +77,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
   function showPhotos() {
     const me = getMe(), partner = getPartner();
     if (me) paintAvatar($("my-avatar"), me.username, photos.me);
+    if (me) paintAvatar($("profile-avatar"), me.username, photos.me);
     if (partner) paintAvatar($("partner-avatar"), partner.name, photos.them);
     onPhotos();
   }
@@ -84,6 +85,12 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
   /* ---------- profile photo ---------- */
 
   $("btn-photo").addEventListener("click", () => $("photo-input").click());
+  $("btn-photo-clear").addEventListener("click", () => run($("btn-photo-clear"), async () => {
+    await backend.set(`avatars/${getMe().uid}`, null);
+    toast("Photo removed.");
+  }));
+  // Before you are connected there is no profile screen, so your photo opens the picker directly.
+  $("btn-profile").addEventListener("click", () => { if (!paired()) $("photo-input").click(); });
   $("photo-input").addEventListener("change", e => run(null, async () => {
     const file = e.target.files[0];
     e.target.value = "";
@@ -140,6 +147,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     const partner = getPartner();
     const mine = ++request;
     document.querySelectorAll(".drawer").forEach(d => d.hidden = d.id !== "activity");
+    document.querySelector(".bottom .sheet").hidden = true;
 
     $("activity-title").textContent = `${partner.name}'s activity`;
     document.querySelectorAll("[data-period]").forEach(b => b.classList.toggle("on", Number(b.dataset.period) === period));
@@ -186,6 +194,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
   function closeSheets() {
     request++;
     document.querySelectorAll(".drawer").forEach(d => d.hidden = true);
+    document.querySelector(".bottom .sheet").hidden = true;
     hideTrail();
   }
 

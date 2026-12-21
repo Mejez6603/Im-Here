@@ -59,6 +59,13 @@ v0.1.0  -  2026-12-16
   11:24  CHECK    Two-account test passed: encrypted chat, I'm Here, SOS, Places arrival, mood and anniversary. Not tested on real phones. (localhost) (Mejez)
   11:27  CHANGE   Limited the Firebase web API key in Google Cloud to the two sign-in APIs (was 25), after a GitHub secret alert. The key is public by design; log in tested. (Google Cloud console) (Mejez)
   11:34  CHANGE   Site is live on Vercel (im-here-0w0.vercel.app); log in tested there. Added FIREBASE_DATABASE_URL. Password recovery still needs FIREBASE_SERVICE_ACCOUNT and a redeploy. (Vercel settings) (Mejez)
+  10:48  CHECK    Password recovery is live on Vercel: shows the security questions, rejects unknown usernames and wrong codes. A full password reset was not run. (api/recover.js, Vercel settings) (Mejez)
+  10:54  CHANGE   Bottom card is about 25% smaller (smaller photo, stats, buttons; Pause and Disconnect share one row). A handle folds it to one line; short screens start folded. The tracking note moved to the Us panel. (index.html, css/style.css, js/app.js) (Mejez)
+  10:54  CHECK    Checked at 320x568, 360x640 and 390x860 widths with two accounts: no sideways scrolling, both dots stay visible. Not tested on real phones. (localhost) (Mejez)
+  17:44  CHANGE   The details card is hidden until you tap your partner's photo on the map (tap the map or the handle to close it). Love Taps, chat and fit stay on screen. (index.html, css/style.css, js/app.js, js/features.js) (Mejez)
+  17:44  NEW      Profile screen (tap your name): change or remove photo, birthday and an about-me line. Your partner sees the about line on their card. Saved encrypted together with the mood. (index.html, js/extras.js, js/features.js, css/style.css) (Mejez)
+  17:44  NEW      Us screen now has Coming up (birthdays, anniversary, monthly dates) and a month calendar. A reminder shows when your partner's birthday is today or tomorrow. (js/extras.js, index.html, css/style.css) (Mejez)
+  17:44  CHECK    Two-account test passed: card opens from the photo and closes from the map, profile saved and seen by partner, calendar marks. No database rule change was needed. Not tested on real phones. (localhost) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

@@ -381,6 +381,7 @@ function startPaired() {
     map = window.L.map("map", { zoomControl: false, attributionControl: false }).setView([12.8797, 121.774], 5);
     window.L.control.attribution({ position: "bottomright", prefix: false }).addTo(map); // OpenStreetMap requires its credit
     map.on("resize", fitBoth); // the map may be created while the screen is hidden
+    map.on("click", () => showCard(false));
     window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
   }
   new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
@@ -388,6 +389,10 @@ function startPaired() {
   stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
   stops.paired.push(...features.paired(), ...extras.paired(), ...chat.paired());
   applySharing();
+  if (!localStorage.getItem("imhere_card_hint")) {
+    localStorage.setItem("imhere_card_hint", "1");
+    toast(`Tap ${partner.name}'s photo on the map to see details.`);
+  }
 }
 
 function applySharing() {
@@ -454,6 +459,18 @@ function fitBoth() {
 }
 $("btn-fit").addEventListener("click", () => map && fitBoth());
 
+// The details card opens when you tap your partner's photo on the map. Love Taps stay on screen.
+const sheet = document.querySelector(".bottom .sheet");
+function showCard(open) {
+  sheet.hidden = !open;
+  if (open && map) {
+    // Re-fit only if the card now covers one of the dots.
+    const top = sheet.getBoundingClientRect().top - 24;
+    if (Object.values(markers).some(m => map.latLngToContainerPoint(m.getLatLng()).y > top)) fitBoth();
+  }
+}
+$("btn-fold").addEventListener("click", () => showCard(false));
+
 // Fit again only when someone really moved, so zooming by hand is not undone by GPS jitter.
 function keepBothVisible() {
   const now = [markers.me, markers.them].map(m => m?.getLatLng() ?? null);
@@ -498,7 +515,7 @@ function place(key, position, label) {
   dot.title = label;
   const icon = window.L.divIcon({ html: dot, className: "", iconSize: [46, 46], iconAnchor: [23, 23] });
   markers[key] = window.L.marker(at, { icon, zIndexOffset: key === "them" ? 100 : 0 }).addTo(map);
-  if (key === "them") markers[key].on("click", () => features.openActivity());
+  markers[key].on("click", () => key === "them" ? showCard(sheet.hidden) : $("btn-profile").click());
 }
 
 function repaintMarkers() {
@@ -526,7 +543,6 @@ function render() {
   $("distance").textContent = theirs && sharing && myPosition ? formatDistance(distanceMeters(myPosition, theirs)) : "–";
   $("battery").textContent = theirs?.battery != null ? `${theirs.battery}%` : "–";
   $("accuracy").textContent = theirs?.acc != null ? formatDistance(theirs.acc) : "–";
-  $("my-status").textContent = sharing ? "Keep this page open. Screen-off tracking comes with the Android app." : "";
 }
 
 document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", () => run(button, async () => {
