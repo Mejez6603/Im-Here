@@ -12,6 +12,30 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div id="splash"><img src="img/splash.gif" alt="Mejez Studio" width="800" height="800"></div>
+
+  <div id="intro" role="dialog" aria-label="About I'm-Here" hidden>
+    <button id="btn-intro-skip">Skip</button>
+    <div class="slides">
+      <section>
+        <span class="art">📍</span>
+        <h2>See each other, live</h2>
+        <p>Connect with your partner and see you both on the map, with the distance between you.</p>
+      </section>
+      <section>
+        <span class="art">💕</span>
+        <h2>Stay close</h2>
+        <p>Chat and send photos that only you two can read. Send a Love Tap, say "I'm here", or call for help with SOS.</p>
+      </section>
+      <section>
+        <span class="art">🔒</span>
+        <h2>You're in control</h2>
+        <p>Pause or disconnect any time. In the phone app, sharing carries on when the app is closed, until you pause, disconnect or log out.</p>
+      </section>
+    </div>
+    <div class="dots" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
+    <button id="btn-intro-next" class="primary">Next</button>
+  </div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="logo" viewBox="0 0 64 64">
       <path fill="currentColor" d="M32 4C19 4 9 14 9 26.500C9 42 27 57 30.2 59.5a3 3 0 0 0 3.600 0C37 57 55 42 55 26.500 55 14 45 4 32 4Z"/>
@@ -270,5 +294,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script type="module" src="js/app.js"></script>
+  <script src="js/intro.js"></script>
 </body>
 </html>
