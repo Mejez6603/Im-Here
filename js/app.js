@@ -182,7 +182,10 @@ backend.onAuth(user => {
   if (user?.uid === me?.uid && me) return;
   leaveSession();
   me = user;
-  if (!me) return show("login");
+  if (!me) {
+    window.ImHereNative?.setTracking(false); // logged out: the app stops reading the location
+    return show("login");
+  }
   show("home");
   panel("unpaired");
   $("me-name").textContent = me.username;
@@ -247,6 +250,7 @@ async function onMyLink(uid) {
   extras.reset();
   partner = null;
   if (!uid) {
+    window.ImHereNative?.setTracking(false); // not connected to anyone
     panel("unpaired");
     const pending = localStorage.getItem(`imhere_invite_${me.uid}`);
     if (pending) watchInvite(pending);
@@ -397,6 +401,7 @@ function startPaired() {
 
 function applySharing() {
   if (!partner?.paired) return;
+  if (!sharing) window.ImHereNative?.setTracking(false);
   sharing ? startTracking() : stopTracking();
   render();
 }

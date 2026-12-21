@@ -1,11 +1,14 @@
 package app.imhere;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
@@ -14,20 +17,35 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 
 /**
- * Reads the location while sharing is on, even with the screen off. Android requires the
+ * Reads the location while sharing is on, even with the app closed. Android requires the
  * notification, so you can always see that your location is being shared.
  */
 public class LocationService extends Service implements LocationListener {
-    interface Listener {
-        void onLocation(Location location);
+    private static final String CHANNEL = "sharing";
+    private PowerManager.WakeLock awake;
+    private Location last;
+
+    static void start(Context context) {
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        try {
+            context.startForegroundService(new Intent(context, LocationService.class));
+        } catch (IllegalStateException | SecurityException error) {
+            // Android does not allow it from the background right now. Opening the app tries again.
+        }
     }
 
-    static Listener listener;
-    private static final String CHANNEL = "sharing";
-    private boolean running;
-    private Location last;
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "imhere:upload");
+        awake.setReferenceCounted(false);
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -41,11 +59,22 @@ public class LocationService extends Service implements LocationListener {
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        } else {
-            startForeground(1, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(1, notification);
+            }
+        } catch (IllegalStateException | SecurityException error) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
+        if (!WebHost.wantsTracking(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        // Loads the website if the app was closed, so there is something to upload with.
+        WebHost.get(this);
 
         LocationManager manager = getSystemService(LocationManager.class);
         manager.removeUpdates(this);
@@ -55,13 +84,14 @@ public class LocationService extends Service implements LocationListener {
                     manager.requestLocationUpdates(provider, 10000, 0, this, Looper.getMainLooper());
                 }
             }
-            running = true;
         } catch (SecurityException error) {
             stopSelf();
+            return START_NOT_STICKY;
         }
         // Send the latest known position again right away, for example after logging in.
-        if (running && last != null && listener != null) listener.onLocation(last);
-        return START_NOT_STICKY;
+        if (last != null) WebHost.get(this).onLocation(last);
+        // If Android closes the app to free memory, start it again.
+        return START_STICKY;
     }
 
     @Override
@@ -70,7 +100,9 @@ public class LocationService extends Service implements LocationListener {
         if (last != null && location.getAccuracy() > last.getAccuracy() * 2
                 && location.getTime() - last.getTime() < 60000) return;
         last = location;
-        if (listener != null) listener.onLocation(location);
+        // Stay awake long enough for the page to upload it.
+        awake.acquire(15000);
+        WebHost.get(this).onLocation(location);
     }
 
     // Needed on older Android versions.
@@ -87,14 +119,9 @@ public class LocationService extends Service implements LocationListener {
     }
 
     @Override
-    public void onTaskRemoved(Intent root) {
-        // Swiping the app away closes the page that uploads the location, so stop honestly.
-        stopSelf();
-    }
-
-    @Override
     public void onDestroy() {
         getSystemService(LocationManager.class).removeUpdates(this);
+        if (awake.isHeld()) awake.release();
         super.onDestroy();
     }
 

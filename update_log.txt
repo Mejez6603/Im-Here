@@ -70,6 +70,8 @@ v0.1.0  -  2026-12-16
   00:25  CHANGE   Website takes location and sends notifications through the phone app when it runs inside it. (js/app.js, js/chat.js) (Mejez)
   00:25  FIX      Old messages could count as new right after opening the app. (js/chat.js) (Mejez)
   00:25  CHECK    App hooks tested in the browser with a stand-in. The APK has not been built or tried on a phone yet. (localhost) (Mejez)
+  01:06  CHANGE   Android app 0.2.0: sharing continues after the app is swiped away and restarts after a reboot, until you pause, disconnect or log out. Asks once for "Allow all the time" and to skip battery saving. (android/, js/app.js, README.md) (Mejez)
+  01:06  CHECK    Version 0.1.0 built on GitHub. 0.2.0 is not built or tried on a phone yet. (GitHub Actions) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

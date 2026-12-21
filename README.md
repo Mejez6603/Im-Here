@@ -24,13 +24,13 @@ and data stays in that browser. Demo mode does not enforce any security rules.
 
 ## Android app
 The app is a small shell around the website (folder `android/`), so website updates reach it without reinstalling.
-The native part keeps sharing your location with the screen off and shows notifications.
+The native part keeps sharing your location with the screen off or the app swiped away, restarts it after a reboot, and shows notifications. A notification stays visible while sharing.
 
 1. Push to GitHub. The "Build Android app" action builds `Im-Here.apk` and publishes it under Releases.
 2. On the phone, download the APK, open it and allow installing from your browser.
-3. Allow location and notifications. Set the app's battery use to "Unrestricted" so Android does not stop it.
+3. Allow location and notifications, choose "Allow all the time", and let it run in the background when asked.
 
-Sharing stops if you swipe the app away from the recent apps list or restart the phone, until you open it again.
+Sharing stops when you pause, disconnect or log out. It also stops if the phone is off or offline, or you "Force stop" the app. Some brands (Xiaomi, Oppo, Vivo, Huawei, realme) close background apps: turn on "Autostart" for I'm-Here in the phone settings.
 To host your own copy, change `web_url` in `android/app/build.gradle`.
 
 ## Security

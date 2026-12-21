@@ -1,0 +1,240 @@
+package app.imhere;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.MutableContextWrapper;
+import android.location.Location;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.util.Locale;
+
+/**
+ * Holds the one WebView that runs the website. It belongs to the app, not to a screen, so the
+ * page keeps running (and uploading the location) after the app is swiped away.
+ */
+class WebHost {
+    static final int PICK_FILE = 2;
+    private static final String ALERTS = "alerts";
+    private static WebHost instance;
+
+    final WebView web;
+    private final Context app;
+    private final MutableContextWrapper context;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final String home;
+    private final String host;
+    private MainActivity activity;          // null while no screen is open
+    private ValueCallback<Uri[]> filePicker;
+    private boolean visible;
+    private int notificationId = 100;
+
+    static WebHost get(Context any) {
+        if (instance == null) instance = new WebHost(any.getApplicationContext());
+        return instance;
+    }
+
+    /** Whether you chose to share your location. Remembered across restarts. */
+    static boolean wantsTracking(Context context) {
+        return context.getSharedPreferences("imhere", Context.MODE_PRIVATE).getBoolean("tracking", false);
+    }
+
+    private WebHost(Context application) {
+        app = application;
+        context = new MutableContextWrapper(application);
+        home = app.getString(R.string.web_url);
+        host = Uri.parse(home).getHost();
+
+        NotificationChannel channel = new NotificationChannel(ALERTS, "Messages and alerts", NotificationManager.IMPORTANCE_HIGH);
+        app.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+
+        web = new WebView(context);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setUserAgentString(settings.getUserAgentString() + " ImHereApp/1");
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        web.addJavascriptInterface(new Bridge(), "ImHereNative");
+        web.setWebViewClient(new Pages());
+        web.setWebChromeClient(new Chrome());
+        giveSize();
+        web.loadUrl(home);
+    }
+
+    // Without a screen the page has no size, which would confuse the map.
+    private void giveSize() {
+        web.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        web.layout(0, 0, 1080, 1920);
+    }
+
+    void attach(MainActivity screen) {
+        activity = screen;
+        context.setBaseContext(screen);
+        if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
+        screen.setContentView(web);
+    }
+
+    void detach(MainActivity screen) {
+        if (activity != screen) return;
+        activity = null;
+        visible = false;
+        if (filePicker != null) filePicker.onReceiveValue(null);
+        filePicker = null;
+        if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
+        context.setBaseContext(app);
+        // Nothing to do in the background if you are not sharing.
+        if (!wantsTracking(app)) destroy();
+    }
+
+    void setVisible(boolean value) {
+        visible = value;
+    }
+
+    private void destroy() {
+        main.removeCallbacksAndMessages(null);
+        web.destroy();
+        instance = null;
+    }
+
+    void onLocation(Location location) {
+        int battery = app.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        String script = String.format(Locale.US, "window.imHereLocation&&window.imHereLocation(%f,%f,%f,%d)",
+                location.getLatitude(), location.getLongitude(), location.getAccuracy(), battery);
+        web.evaluateJavascript(script, null);
+    }
+
+    void filePicked(int result, Intent data) {
+        if (filePicker == null) return;
+        filePicker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        filePicker = null;
+    }
+
+    private void setTracking(boolean on) {
+        app.getSharedPreferences("imhere", Context.MODE_PRIVATE).edit().putBoolean("tracking", on).apply();
+        if (on) {
+            if (activity != null) activity.prepareTracking();
+            LocationService.start(app);
+        } else {
+            app.stopService(new Intent(app, LocationService.class));
+            if (activity == null) main.post(() -> {
+                if (activity == null && instance == this) destroy();
+            });
+        }
+    }
+
+    /** What the website can ask the app to do. */
+    private class Bridge {
+        @JavascriptInterface
+        public void setTracking(boolean on) {
+            main.post(() -> WebHost.this.setTracking(on));
+        }
+
+        @JavascriptInterface
+        public void notify(String title, String text) {
+            main.post(() -> {
+                if (visible) return;
+                PendingIntent open = PendingIntent.getActivity(app, 0,
+                        new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+                Notification notification = new Notification.Builder(app, ALERTS)
+                        .setSmallIcon(R.drawable.ic_stat)
+                        .setContentTitle(title)
+                        .setContentText(text)
+                        .setContentIntent(open)
+                        .setAutoCancel(true)
+                        .build();
+                app.getSystemService(NotificationManager.class).notify(notificationId++, notification);
+            });
+        }
+    }
+
+    private class Pages extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            if (host.equals(request.getUrl().getHost())) return false;
+            // Other links (map credits and so on) open in the normal browser.
+            if (activity != null) {
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (!request.isForMainFrame()) return;
+            String page = "<meta name='viewport' content='width=device-width'>"
+                    + "<body style='font-family:sans-serif;text-align:center;padding:60px 24px'>"
+                    + "<h2>No connection</h2><p>Check your internet, then try again.</p>"
+                    + "<p><a href='" + home + "'>Try again</a></p>";
+            view.loadDataWithBaseURL(null, page, "text/html", "utf-8", null);
+            // In the background nobody can tap "Try again", for example right after a restart.
+            main.postDelayed(() -> {
+                if (instance == WebHost.this) web.loadUrl(home);
+            }, 30000);
+        }
+    }
+
+    private class Chrome extends WebChromeClient {
+        // "Disconnect?" and similar questions need a real screen to appear on.
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            if (activity == null) {
+                result.cancel();
+                return true;
+            }
+            new AlertDialog.Builder(activity)
+                    .setMessage(message)
+                    .setPositiveButton("OK", (dialog, which) -> result.confirm())
+                    .setNegativeButton("Cancel", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel())
+                    .show();
+            return true;
+        }
+
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            callback.invoke(origin, host.equals(Uri.parse(origin).getHost()), false);
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            Activity screen = activity;
+            if (screen == null) return false;
+            if (filePicker != null) filePicker.onReceiveValue(null);
+            filePicker = callback;
+            try {
+                screen.startActivityForResult(params.createIntent(), PICK_FILE);
+            } catch (ActivityNotFoundException error) {
+                filePicker = null;
+                return false;
+            }
+            return true;
+        }
+    }
+}
