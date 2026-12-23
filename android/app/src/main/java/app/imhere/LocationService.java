@@ -74,7 +74,7 @@ public class LocationService extends Service implements LocationListener {
             return START_NOT_STICKY;
         }
         // Loads the website if the app was closed, so there is something to upload with.
-        WebHost.get(this);
+        WebHost.get(this).giveSize();
 
         LocationManager manager = getSystemService(LocationManager.class);
         manager.removeUpdates(this);

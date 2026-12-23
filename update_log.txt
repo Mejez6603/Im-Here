@@ -80,6 +80,7 @@ v0.1.0  -  2026-12-16
   02:09  CHANGE   Database rule for the profile allows 6000 characters instead of 1000. Not published to Firebase yet. (database.rules.json) (Mejez)
   02:09  CHECK    Tested with two accounts in the browser using short entries. Not tried on a real phone. (localhost) (Mejez)
   02:18  CHECK    Published the 6000 character profile limit to Firebase. A completely filled profile saved and showed on the partner screen. (database.rules.json) (Mejez)
+  03:48  FIX      Android app 0.2.1 (black screen reported on a phone, cause not found yet): own loading screen, and details on screen if the page does not appear. Made-up screen size now used only when running without a screen. Not built or tried yet. (android/) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

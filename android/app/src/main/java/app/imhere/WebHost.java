@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.MutableContextWrapper;
 import android.location.Location;
+import android.webkit.ConsoleMessage;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Handler;
@@ -49,6 +50,8 @@ class WebHost {
     private ValueCallback<Uri[]> filePicker;
     private boolean visible;
     private int notificationId = 100;
+    String loadError;       // why the website could not be loaded, if it could not
+    String pageError;       // the last error the website reported
 
     static WebHost get(Context any) {
         if (instance == null) instance = new WebHost(any.getApplicationContext());
@@ -80,12 +83,12 @@ class WebHost {
         web.addJavascriptInterface(new Bridge(), "ImHereNative");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chrome());
-        giveSize();
         web.loadUrl(home);
     }
 
     // Without a screen the page has no size, which would confuse the map.
-    private void giveSize() {
+    void giveSize() {
+        if (activity != null || web.getWidth() > 0) return;
         web.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
         web.layout(0, 0, 1080, 1920);
@@ -96,6 +99,7 @@ class WebHost {
         context.setBaseContext(screen);
         if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
         screen.setContentView(web);
+        web.requestLayout();
     }
 
     void detach(MainActivity screen) {
@@ -108,6 +112,12 @@ class WebHost {
         context.setBaseContext(app);
         // Nothing to do in the background if you are not sharing.
         if (!wantsTracking(app)) destroy();
+    }
+
+    void reload() {
+        loadError = null;
+        pageError = null;
+        web.loadUrl(home);
     }
 
     void setVisible(boolean value) {
@@ -188,6 +198,7 @@ class WebHost {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (!request.isForMainFrame()) return;
+            loadError = String.valueOf(error.getDescription());
             String page = "<meta name='viewport' content='width=device-width'>"
                     + "<body style='font-family:sans-serif;text-align:center;padding:60px 24px'>"
                     + "<h2>No connection</h2><p>Check your internet, then try again.</p>"
@@ -201,6 +212,12 @@ class WebHost {
     }
 
     private class Chrome extends WebChromeClient {
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage message) {
+            if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) pageError = message.message();
+            return false;
+        }
+
         // "Disconnect?" and similar questions need a real screen to appear on.
         @Override
         public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {

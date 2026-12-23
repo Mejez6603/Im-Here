@@ -6,6 +6,16 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.TextView;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -27,13 +37,72 @@ public class MainActivity extends Activity {
 
     private WebHost host;
     private boolean asking;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private TextView cover;         // shown until the website is on screen
+    private long coveredSince;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         host = WebHost.get(this);
         host.attach(this);
+        showCover();
         askPermissions();
+    }
+
+    // The app's own loading screen, so a page that fails is never just a blank screen.
+    private void showCover() {
+        cover = new TextView(this);
+        cover.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xffff4d7d, 0xff8b5cf6}));
+        cover.setTextColor(Color.WHITE);
+        cover.setTextSize(18);
+        cover.setGravity(Gravity.CENTER);
+        cover.setPadding(60, 60, 60, 60);
+        cover.setText("Opening I\u2019m-Here\u2026");
+        addContentView(cover, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        coveredSince = SystemClock.elapsedRealtime();
+        checkPage();
+    }
+
+    private void checkPage() {
+        if (cover == null) return;
+        // The "No connection" page explains itself.
+        if (host.loadError != null) {
+            removeCover();
+            return;
+        }
+        host.web.evaluateJavascript("[].some.call(document.querySelectorAll("
+                + "\"#splash,#intro,section[id^=view-]\"),function(e){return !e.hidden})", result -> {
+            if (cover == null) return;
+            if ("true".equals(result)) {
+                removeCover();
+                return;
+            }
+            if (SystemClock.elapsedRealtime() - coveredSince > 15000) explainBlank();
+            main.postDelayed(this::checkPage, 500);
+        });
+    }
+
+    private void explainBlank() {
+        PackageInfo engine = WebView.getCurrentWebViewPackage();
+        cover.setText("The page has not appeared yet.\n\nTap to try again.\n\n"
+                + "Please send a screenshot of this:\n"
+                + "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "WebView " + (engine == null ? "not found" : engine.versionName) + "\n"
+                + (host.pageError == null ? "No error reported." : host.pageError));
+        cover.setOnClickListener(view -> {
+            coveredSince = SystemClock.elapsedRealtime();
+            cover.setText("Opening I\u2019m-Here\u2026");
+            cover.setOnClickListener(null);
+            host.reload();
+        });
+    }
+
+    private void removeCover() {
+        ((ViewGroup) cover.getParent()).removeView(cover);
+        cover = null;
     }
 
     private boolean has(String permission) {
@@ -127,6 +196,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        cover = null;
         host.detach(this);
         super.onDestroy();
     }

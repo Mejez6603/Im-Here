@@ -10,8 +10,8 @@ android {
         applicationId "app.imhere"
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName "0.2.0"
+        versionCode 3
+        versionName "0.2.1"
         // The website the app shows. Change this if you host your own copy.
         resValue "string", "web_url", "https://im-here-0w0.vercel.app/"
     }
