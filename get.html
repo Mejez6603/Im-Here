@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get I'm-Here</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; font-family: system-ui, sans-serif; background: linear-gradient(135deg, #ff4d7d, #8b5cf6); }
+    main { width: 100%; max-width: 360px; padding: 24px; border-radius: 28px; background: #fff; color: #1f1720; text-align: center; box-sizing: border-box; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    p { margin: 6px 0; color: #7b6b76; line-height: 1.5; }
+    canvas { display: block; width: 100%; max-width: 280px; height: auto; margin: 12px auto; }
+    a, button { display: block; width: 100%; margin-top: 10px; padding: 14px; border: 0; border-radius: 999px; box-sizing: border-box; font: 700 1rem system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+    a { background: #ff4d7d; color: #fff; }
+    button { background: #ffe8ee; color: #c91f55; }
+    ol { padding-left: 20px; text-align: left; color: #7b6b76; font-size: .9rem; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Get I'm-Here</h1>
+    <p>Scan with your Android phone's camera to download the app.</p>
+    <canvas id="qr" width="1000" height="1000" role="img" aria-label="QR code to download the app"></canvas>
+    <a id="download">Download for Android</a>
+    <button id="save">Save QR code as a picture</button>
+    <ol>
+      <li>Open the downloaded file.</li>
+      <li>If asked, allow installing from your browser.</li>
+      <li>Allow location and notifications.</li>
+    </ol>
+    <p>Android only.</p>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    // Always the newest build: the GitHub release keeps the same tag and file name.
+    const APK = "https://github.com/Mejez6603/Im-Here/releases/download/android-latest/Im-Here.apk";
+    document.getElementById("download").href = APK;
+
+    const holder = document.createElement("div");
+    const qr = new QRCode(holder, { text: APK, width: 920, height: 920, correctLevel: QRCode.CorrectLevel.M });
+    const canvas = document.getElementById("qr");
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";           // the white border scanners need
+    context.fillRect(0, 0, 1000, 1000);
+    context.drawImage(holder.querySelector("canvas"), 40, 40);
+
+    document.getElementById("save").addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = "Im-Here-QR.png";
+      link.click();
+    });
+  </script>
+</body>
+</html>
