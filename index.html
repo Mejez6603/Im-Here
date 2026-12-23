@@ -120,7 +120,7 @@
   <!-- Signed in -->
   <section id="view-home" hidden>
     <header class="topbar">
-      <span class="chip brand-chip"><svg class="mini"><use href="#logo"/></svg> I'm-Here</span>
+      <button id="btn-about" class="chip brand-chip" aria-label="About I'm-Here"><svg class="mini"><use href="#logo"/></svg> I'm-Here</button>
       <span class="chip"><button id="btn-profile" class="profile-btn" aria-label="My profile"><span id="my-avatar" class="avatar small"></span><span id="me-name"></span></button><input id="photo-input" type="file" accept="image/*" hidden><button id="btn-logout" class="link">Log out</button></span>
     </header>
 
@@ -292,7 +292,7 @@
         <div id="cal" class="cal"></div>
         <p class="hint">&#127874; birthday &middot; &#128158; anniversary &middot; &bull; monthly date</p>
         <h3>Tracking</h3>
-        <p class="hint">Keep this page open. Screen-off tracking comes with the Android app.</p>
+        <p class="hint">In a browser, keep this page open. The Android app keeps sharing when it is closed.</p>
       </div>
 
       <div id="chat" class="drawer" hidden>
@@ -316,6 +316,35 @@
       <a class="soft" data-call hidden>📞 Call now</a>
       <button id="sos-map" class="primary">Show on map</button>
       <button id="sos-ok" class="soft">I saw it</button>
+    </div>
+  </div>
+
+  <div id="about" role="dialog" aria-labelledby="about-title" hidden>
+    <div class="sheet">
+      <div class="drawer-head"><h2 id="about-title">About I'm-Here</h2><button id="btn-about-close" class="back" aria-label="Close">✕</button></div>
+      <p>Always close, even when apart. A private live map for two people in a relationship.</p>
+      <h3>What you can do</h3>
+      <ul>
+        <li>See each other on the map, with the distance between you</li>
+        <li>Chat, send photos and Love Taps</li>
+        <li>Say "I'm here" or send an SOS</li>
+        <li>Get told when your partner arrives at or leaves a saved place</li>
+        <li>Keep your anniversary, birthdays and profiles</li>
+      </ul>
+      <h3>Tap around</h3>
+      <ul>
+        <li>Your partner's picture on the map: their details</li>
+        <li>Your picture on the map: your activity</li>
+        <li>Your picture at the top: your profile</li>
+      </ul>
+      <h3>Your privacy</h3>
+      <ul>
+        <li>Chat, photos, places, mood, anniversary and profiles are end-to-end encrypted.</li>
+        <li>Location and activity are not end-to-end encrypted. Only your partner can see them in the app, but whoever runs the database could. Activity is kept for 31 days.</li>
+        <li>Pause or disconnect at any time.</li>
+      </ul>
+      <button id="btn-about-intro" class="soft">See the intro again</button>
+      <p class="hint center">Version 0.2.1 &middot; Open source &middot; Made by Mejez Studio<br><a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">View the code on GitHub</a></p>
     </div>
   </div>
 

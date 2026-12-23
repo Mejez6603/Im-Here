@@ -545,7 +545,7 @@ function place(key, position, label) {
   dot.title = label;
   const icon = window.L.divIcon({ html: dot, className: "", iconSize: [46, 46], iconAnchor: [23, 23] });
   markers[key] = window.L.marker(at, { icon, zIndexOffset: key === "them" ? 100 : 0 }).addTo(map);
-  markers[key].on("click", () => key === "them" ? showCard(sheet.hidden) : $("btn-profile").click());
+  markers[key].on("click", () => key === "them" ? showCard(sheet.hidden) : features.openActivity(true));
 }
 
 function repaintMarkers() {

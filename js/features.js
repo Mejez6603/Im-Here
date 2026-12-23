@@ -69,6 +69,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
   let stops = [];
   let lastPoint = null;
   let trail = null;
+  let ownActivity = false;  // whose activity is open
   let period = 1;
   let request = 0;
 
@@ -142,18 +143,21 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     return name || null;
   }
 
-  async function openActivity() {
+  // own: your own activity instead of your partner's.
+  async function openActivity(own = ownActivity) {
     if (!paired()) return;
-    const partner = getPartner();
+    ownActivity = own;
+    const partner = getPartner(), me = getMe();
     const mine = ++request;
     document.querySelectorAll(".drawer").forEach(d => d.hidden = d.id !== "activity");
     document.querySelector(".bottom .sheet").hidden = true;
 
-    $("activity-title").textContent = `${partner.name}'s activity`;
+    $("activity-title").textContent = own ? "Your activity" : `${partner.name}'s activity`;
     document.querySelectorAll("[data-period]").forEach(b => b.classList.toggle("on", Number(b.dataset.period) === period));
     $("activity-list").textContent = "Loading…";
 
-    const data = await backend.get(`history/${partner.uid}/${getMe().uid}`) || {};
+    const [from, to] = own ? [me.uid, partner.uid] : [partner.uid, me.uid];
+    const data = await backend.get(`history/${from}/${to}`) || {};
     if (mine !== request) return;
     const today = new Date().setHours(0, 0, 0, 0);
     const since = today - (period - 1) * DAY;
@@ -207,7 +211,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     toast("Use the fit button to see you both again.");
   }
 
-  $("btn-activity").addEventListener("click", () => run(null, openActivity));
+  $("btn-activity").addEventListener("click", () => run(null, () => openActivity(false)));
   document.querySelectorAll("[data-period]").forEach(b => b.addEventListener("click", () => {
     period = Number(b.dataset.period);
     run(null, openActivity);
@@ -216,7 +220,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
 
   return {
     record,
-    openActivity: () => run(null, openActivity),
+    openActivity: own => run(null, () => openActivity(own)),
     photo: key => photos[key],
     showPhotos,
     // Each returns the functions that stop its live updates.

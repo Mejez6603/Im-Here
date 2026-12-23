@@ -291,3 +291,13 @@ a.soft { text-align: center; text-decoration: none; box-sizing: border-box; }
 .marker.them::after { color: var(--them-color, var(--accent)); }
 #partner-avatar { background: var(--them-color, linear-gradient(135deg, var(--accent), var(--accent2))); box-shadow: 0 0 0 3px var(--them-color, transparent); }
 #my-avatar, #profile-avatar { background: var(--me-color, linear-gradient(135deg, var(--accent), var(--accent2))); box-shadow: 0 0 0 2px var(--me-color, transparent); }
+
+/* About screen. */
+button.brand-chip { color: var(--text); font-family: inherit; }
+#about { position: fixed; inset: 0; z-index: 1900; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+#about .sheet { width: 100%; max-width: 400px; max-height: 88dvh; overflow-y: auto; margin: 0; padding: 20px; }
+#about h3 { font-size: .8rem; color: var(--muted); margin: 14px 0 4px; }
+#about p { margin: 6px 0; line-height: 1.5; }
+#about ul { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
+#about .soft { margin-top: 16px; }
+#about a { color: var(--accent); }

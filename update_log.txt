@@ -81,6 +81,8 @@ v0.1.0  -  2026-12-16
   02:09  CHECK    Tested with two accounts in the browser using short entries. Not tried on a real phone. (localhost) (Mejez)
   02:18  CHECK    Published the 6000 character profile limit to Firebase. A completely filled profile saved and showed on the partner screen. (database.rules.json) (Mejez)
   03:48  FIX      Android app 0.2.1 (black screen reported on a phone, cause not found yet): own loading screen, and details on screen if the page does not appear. Made-up screen size now used only when running without a screen. Not built or tried yet. (android/) (Mejez)
+  04:20  NEW      Tap your own picture on the map to see your activity. Tap the I'm-Here label for an About screen (features, privacy, version, replay the intro). (js/features.js, js/app.js, js/intro.js, index.html, css/style.css) (Mejez)
+  04:20  CHECK    Tested with two accounts in the browser. Not tried on a real phone. (localhost) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

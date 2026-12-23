@@ -49,4 +49,16 @@
     track.scrollTo({ left: (page() + 1) * track.clientWidth, behavior: "smooth" });
   });
   skip.addEventListener("click", close);
+
+  // The About screen, opened from the I'm-Here label.
+  const about = document.getElementById("about");
+  document.getElementById("btn-about").addEventListener("click", () => { about.hidden = false; });
+  document.getElementById("btn-about-close").addEventListener("click", () => { about.hidden = true; });
+  about.addEventListener("click", e => { if (e.target === about) about.hidden = true; });
+  document.getElementById("btn-about-intro").addEventListener("click", () => {
+    about.hidden = true;
+    intro.hidden = false;
+    track.scrollLeft = 0;
+    mark();
+  });
 })();
