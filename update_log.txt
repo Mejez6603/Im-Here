@@ -104,6 +104,7 @@ v0.1.0  -  2026-12-16
   06:42  FIX      Offline disconnect, first login retry, cancelled map pin, reaction notices, unread count, reset warning in the app, small-screen layout (js/, css/style.css) (Mejez)
   06:42  FIX      Android: reload a half-loaded page, only a real SOS uses the SOS alarm; only the newest build publishes (android/, .github/workflows/android.yml) (Mejez)
   06:42  FIX      Database rules: a phone signed out by password reset also loses sharing and invite access (not yet published) (database.rules.json) (Mejez)
+  06:44  CHANGE   Published the database rule change (password reset also blocks sharing and invite access); live rules verified (database.rules.json) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------
