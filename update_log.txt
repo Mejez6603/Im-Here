@@ -92,6 +92,8 @@ v0.1.0  -  2026-12-16
   05:17  NEW      Change security questions; warning after a password reset; separate guess limits (api/recover.js, index.html, js/) (Mejez)
   05:17  CHANGE   Android 0.3.0: signed release build when a key is set, Back button, share, location-off warning, crash recovery, shorter wake lock (android/, .github/workflows/android.yml, tools/make-signing-key.ps1) (Mejez)
   05:41  CHECK    Database rules published to Firebase and verified identical to the file (ex-partner fix, push tokens, reset notice) (database.rules.json) (Mejez)
+  06:04  CHANGE   Registered the Android app in Firebase and added its settings, so push notifications are switched on in the next build (android/app/build.gradle) (Mejez)
+  06:04  FIX      Signing key script also finds Java installed under Program Files\Java (tools/make-signing-key.ps1) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

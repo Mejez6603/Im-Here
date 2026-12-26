@@ -22,6 +22,10 @@ if (-not $keytool) {
     $places = @()
     if ($env:JAVA_HOME) { $places += Join-Path $env:JAVA_HOME "bin\keytool.exe" }
     if ($env:ProgramFiles) { $places += Join-Path $env:ProgramFiles "Android\Android Studio\jbr\bin\keytool.exe" }
+    if ($env:ProgramFiles) {
+        $places += Get-ChildItem (Join-Path $env:ProgramFiles "Java\*\bin\keytool.exe") -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | ForEach-Object FullName
+    }
     $keytool = $places | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $keytool) { throw "keytool was not found. Install a JDK (for example Temurin 17) and try again." }
