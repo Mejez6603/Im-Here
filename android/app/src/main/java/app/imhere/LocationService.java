@@ -101,7 +101,7 @@ public class LocationService extends Service implements LocationListener {
                 && location.getTime() - last.getTime() < 60000) return;
         last = location;
         // Stay awake long enough for the page to upload it.
-        awake.acquire(15000);
+        awake.acquire(5000);
         WebHost.get(this).onLocation(location);
     }
 
@@ -112,10 +112,12 @@ public class LocationService extends Service implements LocationListener {
 
     @Override
     public void onProviderEnabled(String provider) {
+        WebHost.get(this).checkLocationState();
     }
 
     @Override
     public void onProviderDisabled(String provider) {
+        WebHost.get(this).checkLocationState();
     }
 
     @Override

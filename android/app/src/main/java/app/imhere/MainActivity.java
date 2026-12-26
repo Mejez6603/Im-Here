@@ -34,6 +34,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     private static final int ASK_PERMISSIONS = 1;
     private static final int ASK_BACKGROUND = 3;
+    private static final long ASK_AGAIN_AFTER = 3L * 24 * 60 * 60 * 1000;
 
     private WebHost host;
     private boolean asking;
@@ -100,6 +101,14 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** The WebView was replaced after it crashed: put the new one on screen. */
+    void webRebuilt() {
+        main.removeCallbacksAndMessages(null);
+        if (cover != null) removeCover();
+        host.attach(this);
+        showCover();
+    }
+
     private void removeCover() {
         ((ViewGroup) cover.getParent()).removeView(cover);
         cover = null;
@@ -123,6 +132,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        host.checkLocationState();
         if (WebHost.wantsTracking(this)) {
             LocationService.start(this);
             if (code == ASK_PERMISSIONS) prepareTracking();
@@ -131,15 +141,15 @@ public class MainActivity extends Activity {
 
     /**
      * Sharing that survives closing the app and restarting the phone needs two more settings.
-     * Each is explained and asked once.
+     * Each is explained first, and asked again a few days later until it is granted.
      */
     void prepareTracking() {
         if (asking || isFinishing() || !has(Manifest.permission.ACCESS_FINE_LOCATION)) return;
         SharedPreferences prefs = getSharedPreferences("imhere", MODE_PRIVATE);
 
         if (Build.VERSION.SDK_INT >= 29 && !has(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                && !prefs.getBoolean("askedBackground", false)) {
-            prefs.edit().putBoolean("askedBackground", true).apply();
+                && due(prefs, "askedBackgroundAt")) {
+            prefs.edit().putLong("askedBackgroundAt", System.currentTimeMillis()).apply();
             explain("Keep sharing when the app is closed",
                     "On the next screen choose \"Allow all the time\". Your partner can then still see you after you close the app or restart your phone. Pause sharing to stop.",
                     () -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, ASK_BACKGROUND));
@@ -147,8 +157,8 @@ public class MainActivity extends Activity {
         }
 
         PowerManager power = getSystemService(PowerManager.class);
-        if (!power.isIgnoringBatteryOptimizations(getPackageName()) && !prefs.getBoolean("askedBattery", false)) {
-            prefs.edit().putBoolean("askedBattery", true).apply();
+        if (!power.isIgnoringBatteryOptimizations(getPackageName()) && due(prefs, "askedBatteryAt")) {
+            prefs.edit().putLong("askedBatteryAt", System.currentTimeMillis()).apply();
             explain("Stop the phone from closing I'm-Here",
                     "Allow the app to run in the background, so battery saving does not stop your sharing.",
                     () -> {
@@ -159,6 +169,10 @@ public class MainActivity extends Activity {
                         }
                     });
         }
+    }
+
+    private boolean due(SharedPreferences prefs, String key) {
+        return System.currentTimeMillis() - prefs.getLong(key, 0) > ASK_AGAIN_AFTER;
     }
 
     private void explain(String title, String message, Runnable then) {
@@ -176,6 +190,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         host.setVisible(true);
+        host.checkLocationState();
         if (WebHost.wantsTracking(this)) {
             LocationService.start(this);
             prepareTracking();
@@ -190,8 +205,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Going back hides the app instead of closing it.
-        moveTaskToBack(true);
+        // The page may close something first. Otherwise going back hides the app instead of closing it.
+        if (cover != null) {
+            moveTaskToBack(true);
+            return;
+        }
+        host.web.evaluateJavascript("window.imHereBack && window.imHereBack()", result -> {
+            if (!"true".equals(result)) moveTaskToBack(true);
+        });
     }
 
     @Override

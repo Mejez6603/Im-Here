@@ -84,6 +84,14 @@ v0.1.0  -  2026-12-16
   04:20  NEW      Tap your own picture on the map to see your activity. Tap the I'm-Here label for an About screen (features, privacy, version, replay the intro). (js/features.js, js/app.js, js/intro.js, index.html, css/style.css) (Mejez)
   04:20  CHECK    Tested with two accounts in the browser. Not tried on a real phone. (localhost) (Mejez)
   04:23  NEW      Download page get.html: QR code and button that download the newest APK directly. QR code not scanned with a phone yet. (get.html, README.md) (Mejez)
+  05:17  FIX      Safety: menu button keeps SOS and Pause reachable; old locations are labelled and never re-stamped; offline warning, no double sends; disconnect noticed after reopening; full history pruning (index.html, js/app.js, js/extras.js, js/chat.js, js/features.js) (Mejez)
+  05:17  FIX      Database rules: an old partner can no longer see who you pair with next (not yet published) (database.rules.json) (Mejez)
+  05:17  CHANGE   Speed and data: photos downloaded once and only when seen, old photos deleted, shorter splash after first start, light tap buttons, less background work (js/chat.js, js/intro.js, js/app.js, css/style.css, img/splash-still.png, vercel.json) (Mejez)
+  05:17  CHANGE   Easier use: log out in profile with confirmation, Back button closes panels, bigger clearer text and buttons, Share invite button, full-height chat (index.html, js/app.js, css/style.css) (Mejez)
+  05:17  NEW      Push notifications for partner messages, photos, taps and SOS when the app is closed (needs Firebase Android app settings) (api/notify.js, api/_firebase.js, android/, js/) (Mejez)
+  05:17  NEW      Change security questions; warning after a password reset; separate guess limits (api/recover.js, index.html, js/) (Mejez)
+  05:17  CHANGE   Android 0.3.0: signed release build when a key is set, Back button, share, location-off warning, crash recovery, shorter wake lock (android/, .github/workflows/android.yml, tools/make-signing-key.ps1) (Mejez)
+  05:41  CHECK    Database rules published to Firebase and verified identical to the file (ex-partner fix, push tokens, reset notice) (database.rules.json) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

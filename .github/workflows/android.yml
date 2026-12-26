@@ -31,17 +31,25 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/imhere.keystore" >> "$GITHUB_ENV"
           fi
 
+      # With the signing key: a release APK. Without it: a debug APK, so the download keeps working.
       - name: Build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          gradle -p android assembleDebug --no-daemon
-          cp android/app/build/outputs/apk/debug/app-debug.apk Im-Here.apk
+          if [ -n "$KEYSTORE_FILE" ]; then
+            gradle -p android assembleRelease --no-daemon
+            cp android/app/build/outputs/apk/release/app-release.apk Im-Here.apk
+          else
+            gradle -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk Im-Here.apk
+          fi
 
+      # The release is kept and only the file is replaced, so the download link never disappears.
       - name: Publish the APK as a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete android-latest --cleanup-tag --yes || true
-          gh release create android-latest Im-Here.apk --title "I'm-Here for Android" \
-            --notes "Download Im-Here.apk on your Android phone and open it to install."
+          gh release view android-latest > /dev/null 2>&1 || \
+            gh release create android-latest --title "I'm-Here for Android" \
+              --notes "Download Im-Here.apk on your Android phone and open it to install."
+          gh release upload android-latest Im-Here.apk --clobber

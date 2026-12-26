@@ -7,12 +7,12 @@
   <title>I'm-Here</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="splash"><img src="img/splash.gif" alt="Mejez Studio" width="800" height="800"></div>
+  <div id="splash"><img alt="Mejez Studio" width="800" height="800"></div>
 
   <div id="intro" role="dialog" aria-label="About I'm-Here" hidden>
     <button id="btn-intro-skip">Skip</button>
@@ -107,6 +107,7 @@
         <button class="primary">Continue</button>
       </form>
       <form id="form-reset" hidden>
+        <p class="alert">After a reset, old messages, photos, places and profiles cannot be read any more, for both of you.</p>
         <p class="hint">Enter your recovery code, or answer both questions.</p>
         <label class="field">Recovery code <input name="code" autocomplete="off"></label>
         <label class="field"><span id="rq1"></span> <input name="a1" autocomplete="off"></label>
@@ -124,7 +125,15 @@
       <span class="chip"><button id="btn-profile" class="profile-btn" aria-label="My profile"><span id="my-avatar" class="avatar small"></span><span id="me-name"></span></button><input id="photo-input" type="file" accept="image/*" hidden><button id="btn-logout" class="link">Log out</button></span>
     </header>
 
-    <div id="panel-unpaired" class="page">
+    <div id="panel-loading" class="page" hidden>
+      <div class="sheet center">
+        <div class="big-icon pulse">📍</div>
+        <h2>Connecting...</h2>
+        <p class="hint">If this stays, check your internet.</p>
+      </div>
+    </div>
+
+    <div id="panel-unpaired" class="page" hidden>
       <div class="sheet">
         <h2>Connect with your partner</h2>
         <p class="hint">One of you creates a code, the other enters it.</p>
@@ -132,6 +141,7 @@
         <div id="invite-box" class="center" hidden>
           <p id="invite-code" class="code"></p>
           <p class="hint">Works once, for 24 hours.</p>
+          <button id="btn-share" class="primary">Share invite</button>
           <button class="soft" data-copy="invite-code">Copy code</button>
           <div id="invite-qr"></div>
           <div id="invite-request" class="request" hidden>
@@ -173,6 +183,7 @@
             <button data-tap="🥺" aria-label="Send I miss you">🥺</button>
           </div>
           <button id="btn-chat" class="round chat-round" aria-label="Messages">💬<span id="unread" class="unread" hidden></span></button>
+          <button id="btn-more" class="round" aria-label="More: SOS, pause and details">☰</button>
           <button id="btn-fit" class="round" aria-label="Show both of you">⛶</button>
         </div>
         <div class="sheet" hidden>
@@ -262,6 +273,18 @@
             <button class="primary">Save</button>
           </form>
           <p class="hint">Only the two of you can read what is here. It is encrypted.</p>
+          <details><summary>Security questions</summary>
+            <form id="form-questions">
+              <p class="hint">Change them if someone else may know the answers. Your recovery code stays the same.</p>
+              <label class="field">Your password <input name="password" type="password" autocomplete="current-password" required></label>
+              <label class="field">Question 1 <input name="q1" maxlength="120" required></label>
+              <label class="field">Answer 1 <input name="a1" maxlength="200" autocomplete="off" required></label>
+              <label class="field">Question 2 <input name="q2" maxlength="120" required></label>
+              <label class="field">Answer 2 <input name="a2" maxlength="200" autocomplete="off" required></label>
+              <button class="soft">Save new questions</button>
+            </form>
+          </details>
+          <button id="btn-profile-logout" class="soft">Log out</button>
         </div>
       </div>
 
@@ -344,7 +367,7 @@
         <li>Pause or disconnect at any time.</li>
       </ul>
       <button id="btn-about-intro" class="soft">See the intro again</button>
-      <p class="hint center">Version 0.2.1 &middot; Open source &middot; Made by Mejez Studio<br><a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">View the code on GitHub</a></p>
+      <p class="hint center">Version 0.3.0 &middot; Open source &middot; Made by Mejez Studio<br><a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">View the code on GitHub</a></p>
     </div>
   </div>
 
@@ -352,9 +375,10 @@
 
   <div id="toast" role="status" hidden></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="js/intro.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script type="module" src="js/app.js"></script>
-  <script src="js/intro.js"></script>
+
 </body>
 </html>

@@ -1,7 +1,6 @@
 // The splash screen at every start, then three slides the first time on this phone.
 // A plain script on its own, so it works before the rest of the app has loaded.
 (() => {
-  const SPLASH_MS = 2700;
   const SEEN = "imhere_intro_seen";
   const splash = document.getElementById("splash");
   const intro = document.getElementById("intro");
@@ -22,8 +21,10 @@
     setTimeout(() => splash.remove(), 500);
   }
   // Count from when the drawing is on screen, but never wait long on a slow connection.
+  // The signature draws itself the first time; after that a still picture, briefly.
   const drawing = splash.querySelector("img");
-  const begin = () => setTimeout(endSplash, SPLASH_MS);
+  const begin = () => setTimeout(endSplash, seen ? 500 : 2300);
+  drawing.src = seen ? "img/splash-still.png" : "img/splash.gif";
   if (drawing.complete) begin();
   else {
     drawing.addEventListener("load", begin);

@@ -13,7 +13,7 @@ const el = (tag, className, text) => {
 const clock = time => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const DAY = 86400000;
 
-export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKeys, toast, run, showSpot, closeSheets, onPair }) {
+export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKeys, toast, run, showSpot, closeSheets, onPair, isOnline }) {
   let pair = null;      // { key, code } shared with the partner
   let raw = [];         // [id, stored message], oldest first
   let messages = [];    // the same, decrypted
@@ -22,6 +22,11 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   let lastTap = 0;
   let loaded = false;   // the saved messages have arrived
   const photos = new Map(); // photo id -> promise of the decrypted picture
+  const opened = new Map(); // message id -> decrypted message
+  const tidied = new Set(); // old messages already checked for a photo to delete
+  const SHOWN = 100;        // newest messages kept in the chat
+  let older = [];           // the few before those
+  let stick = true;         // scroll to the newest message
 
   const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
   const flag = name => `imhere_${name}_${getMe().uid}_${chatKey()}`;
@@ -34,19 +39,36 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const from = getMe().uid, time = Date.now();
     const box = await seal(pair.key, payload, `${from}|${time}`);
     await backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from, time, ...box });
+    backend.push(payload.type === "text" ? "message" : payload.type);
   }
 
   async function refresh() {
     const current = ++version;
-    const list = await Promise.all(raw.map(async ([id, m]) => {
-      if (m.text) return { id, from: m.from, time: m.time, type: m.tap ? "tap" : "text", text: m.text, plain: true };
-      const body = pair && await open(pair.key, m, `${m.from}|${m.time}`);
-      return { id, from: m.from, time: m.time, ...(body || { type: "locked" }) };
-    }));
+    const list = await Promise.all(raw.map(decrypt));
     if (current !== version || !paired()) return;
     messages = list;
     render();
     react();
+    tidy();
+  }
+
+  async function decrypt([id, m]) {
+    if (opened.has(id)) return opened.get(id);
+    if (m.text) return { id, from: m.from, time: m.time, type: m.tap ? "tap" : "text", text: m.text, plain: true };
+    const body = pair && await open(pair.key, m, `${m.from}|${m.time}`);
+    const message = { id, from: m.from, time: m.time, ...(body || { type: "locked" }) };
+    if (body) opened.set(id, message);
+    return message;
+  }
+
+  // Photos of messages that have dropped out of the chat would only fill the free storage.
+  async function tidy() {
+    for (const entry of older) {
+      if (entry[1].from !== getMe()?.uid || tidied.has(entry[0]) || !pair) continue;
+      tidied.add(entry[0]);
+      const message = await decrypt(entry);
+      if (message.type === "photo") run(null, () => backend.set(`photos/${chatKey()}/${message.photo}`, null));
+    }
   }
 
   /* ---------- photos ---------- */
@@ -85,7 +107,14 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     if (!photos.has(id)) {
       const key = pair?.key, path = `photos/${chatKey()}/${id}`;
       photos.set(id, (async () => {
-        const box = await backend.get(path);
+        // Kept on the phone (still encrypted), so each photo is downloaded only once.
+        const cache = await self.caches?.open("imhere-photos").catch(() => null);
+        const saved = `https://photos.invalid/${id}`;
+        let box = await cache?.match(saved).then(r => r?.json());
+        if (!box) {
+          box = await backend.get(path);
+          if (box) await cache?.put(saved, new Response(JSON.stringify(box))).catch(() => {});
+        }
         const url = box && key ? await open(key, box, `photo|${id}`) : null;
         return typeof url === "string" && url.startsWith("data:image/jpeg;base64,") ? url : null;
       })().catch(() => { photos.delete(id); return null; }));
@@ -97,11 +126,17 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const img = el("img", "chat-photo");
     img.alt = "Photo";
     if (m.w > 0 && m.h > 0) img.style.aspectRatio = `${Number(m.w)} / ${Number(m.h)}`;
-    loadPhoto(m.photo).then(url => {
-      if (!url) return img.replaceWith(el("span", "", "This photo is no longer available."));
-      img.src = url;
-      img.addEventListener("click", () => { $("viewer-img").src = url; $("viewer").hidden = false; });
-    });
+    // Only fetch the pictures you actually scroll to.
+    const watcher = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      watcher.disconnect();
+      loadPhoto(m.photo).then(url => {
+        if (!url) return img.replaceWith(el("span", "", "This photo is no longer available."));
+        img.src = url;
+        img.addEventListener("click", () => { $("viewer-img").src = url; $("viewer").hidden = false; });
+      });
+    }, { rootMargin: "200px" });
+    watcher.observe(img);
     return img;
   }
 
@@ -149,16 +184,20 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   function render() {
     if (!paired()) return;
+    if ($("chat").hidden) return badge(); // nothing to draw while it is closed
     const list = $("chat-list");
+    const bottom = stick || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    const from = list.scrollTop;
+    stick = false;
     list.textContent = "";
     $("chat-secure").textContent = pair
       ? `🔒 End-to-end encrypted · security code ${pair.code}`
       : `${partnerName()} needs to log in again to turn on secure chat.`;
     if (!messages.length) list.append(el("p", "hint", `Say hi to ${partnerName()} 👋`));
     messages.forEach(m => list.append(bubbleFor(m)));
-    list.scrollTop = list.scrollHeight;
+    list.scrollTop = bottom ? list.scrollHeight : from;
     // Pictures load after this, so stay at the newest message.
-    list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
+    if (bottom) list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
     badge();
   }
 
@@ -255,7 +294,6 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   /* ---------- buttons ---------- */
 
   document.querySelectorAll("[data-tap]").forEach(button => {
-    button.replaceChildren(tapIcon(button.dataset.tap));
     button.addEventListener("click", () => {
       // Restart the little jump on every tap.
       button.classList.remove("sent");
@@ -271,6 +309,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     closeSheets();
     $("chat").hidden = false;
     $("chat-title").textContent = partnerName();
+    stick = true;
     render();
     $("chat-input").focus();
   });
@@ -279,9 +318,13 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     e.preventDefault();
     const text = $("chat-input").value.trim();
     if (!text) return;
+    // Cleared at once, so a slow connection does not lead to sending it twice.
+    $("chat-input").value = "";
+    stick = true;
+    if (!isOnline()) toast("No connection. It sends when you are back online, if the app stays open.");
     run(null, async () => {
-      await send({ type: "text", text });
-      $("chat-input").value = "";
+      try { await send({ type: "text", text }); }
+      catch (error) { $("chat-input").value ||= text; throw error; }
     });
   });
 
@@ -302,9 +345,11 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
         })),
         backend.watch(`chats/${chatKey()}`, value => {
           loaded = true;
-          raw = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
+          const all = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
+          older = all.slice(0, -SHOWN);
+          raw = all.slice(-SHOWN);
           run(null, refresh);
-        }, 100)
+        }, SHOWN + 30)
       ];
     },
     reset() {
@@ -315,6 +360,9 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       seen = null;
       loaded = false;
       photos.clear();
+      opened.clear();
+      tidied.clear();
+      older = [];
       $("viewer").hidden = true;
       onPair(null);
       $("unread").hidden = true;

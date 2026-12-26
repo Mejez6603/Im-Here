@@ -67,11 +67,36 @@ export default {
   async getQuestions(username) { return (await recoverApi({ action: "questions", username })).questions; },
   async resetPassword(username, fields) { return (await recoverApi({ action: "reset", username, ...fields })).code; },
 
+  // New security questions. The server only accepts this right after the password was entered.
+  async changeQuestions({ password, q1, a1, q2, a2 }) {
+    const user = session.currentUser;
+    await auth.reauthenticateWithCredential(user, auth.EmailAuthProvider.credential(user.email, password)).catch(e => { throw friendly(e); });
+    const token = await user.getIdToken(true);
+    const response = await fetch("/api/recover", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: "change", q1, a1, q2, a2 }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Could not change the questions right now.");
+  },
+
   async get(path) { return (await database.get(database.ref(db, path))).val(); },
+  // Only the children whose keys fall between from and to.
+  async range(path, { from, to }) {
+    const limits = [database.orderByKey(), from && database.startAt(from), to && database.endAt(to)].filter(Boolean);
+    return (await database.get(database.query(database.ref(db, path), ...limits))).val();
+  },
+  // Asks the server to notify my partner's phone. Failing is harmless: the message itself is saved.
+  async push(type) {
+    try {
+      const token = await session.currentUser.getIdToken();
+      await fetch("/api/notify", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ type }) });
+    } catch { /* offline or not set up */ }
+  },
   async set(path, value) { await database.set(database.ref(db, path), value); },
   watch(path, cb, last) {
     const ref = database.ref(db, path);
     const target = last ? database.query(ref, database.orderByKey(), database.limitToLast(last)) : ref;
-    return database.onValue(target, snap => cb(snap.val()), error => console.warn(path, error.message));
+    return database.onValue(target, snap => cb(snap.val()), error => {
+      console.warn(path, error.message);
+      if (path.startsWith("links/")) cb(null); // no longer allowed to see it: they moved on
+    });
   }
 };

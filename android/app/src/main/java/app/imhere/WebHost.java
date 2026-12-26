@@ -1,26 +1,29 @@
 package app.imhere;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.MutableContextWrapper;
+import android.content.pm.PackageManager;
 import android.location.Location;
+import android.location.LocationManager;
 import android.webkit.ConsoleMessage;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -37,10 +40,9 @@ import java.util.Locale;
  */
 class WebHost {
     static final int PICK_FILE = 2;
-    private static final String ALERTS = "alerts";
     private static WebHost instance;
 
-    final WebView web;
+    WebView web;            // replaced if its process dies
     private final Context app;
     private final MutableContextWrapper context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -48,8 +50,21 @@ class WebHost {
     private final String host;
     private MainActivity activity;          // null while no screen is open
     private ValueCallback<Uri[]> filePicker;
-    private boolean visible;
-    private int notificationId = 100;
+    private boolean locationOk = true;  // what the page was last told
+    private long crashedAt;
+    private final Runnable retry = new Runnable() {
+        @Override
+        public void run() {
+            if (instance == WebHost.this) web.loadUrl(home);
+        }
+    };
+    // Location switched on or off in the phone's settings.
+    private final BroadcastReceiver providers = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context any, Intent intent) {
+            checkLocationState();
+        }
+    };
     String loadError;       // why the website could not be loaded, if it could not
     String pageError;       // the last error the website reported
 
@@ -69,9 +84,13 @@ class WebHost {
         home = app.getString(R.string.web_url);
         host = Uri.parse(home).getHost();
 
-        NotificationChannel channel = new NotificationChannel(ALERTS, "Messages and alerts", NotificationManager.IMPORTANCE_HIGH);
-        app.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        Alerts.createChannels(app);
+        app.registerReceiver(providers, new IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION));
+        createWebView();
+        web.loadUrl(home);
+    }
 
+    private void createWebView() {
         web = new WebView(context);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -83,7 +102,6 @@ class WebHost {
         web.addJavascriptInterface(new Bridge(), "ImHereNative");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chrome());
-        web.loadUrl(home);
     }
 
     // Without a screen the page has no size, which would confuse the map.
@@ -105,7 +123,7 @@ class WebHost {
     void detach(MainActivity screen) {
         if (activity != screen) return;
         activity = null;
-        visible = false;
+        Alerts.screenVisible = false;
         if (filePicker != null) filePicker.onReceiveValue(null);
         filePicker = null;
         if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
@@ -115,17 +133,31 @@ class WebHost {
     }
 
     void reload() {
+        main.removeCallbacks(retry);
         loadError = null;
         pageError = null;
         web.loadUrl(home);
     }
 
     void setVisible(boolean value) {
-        visible = value;
+        Alerts.screenVisible = value;
+    }
+
+    /** Tells the page when the location cannot be read, and when it can again. */
+    void checkLocationState() {
+        boolean allowed = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || app.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        LocationManager manager = app.getSystemService(LocationManager.class);
+        boolean ok = allowed && (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+        if (ok && locationOk) return;
+        locationOk = ok;
+        web.evaluateJavascript("window.imHereLocationState&&window.imHereLocationState(" + ok + ")", null);
     }
 
     private void destroy() {
         main.removeCallbacksAndMessages(null);
+        app.unregisterReceiver(providers);
         web.destroy();
         instance = null;
     }
@@ -165,18 +197,23 @@ class WebHost {
 
         @JavascriptInterface
         public void notify(String title, String text) {
+            main.post(() -> Alerts.fromPage(app, title, text));
+        }
+
+        @JavascriptInterface
+        public String pushToken() {
+            return Push.token(app);
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
             main.post(() -> {
-                if (visible) return;
-                PendingIntent open = PendingIntent.getActivity(app, 0,
-                        new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-                Notification notification = new Notification.Builder(app, ALERTS)
-                        .setSmallIcon(R.drawable.ic_stat)
-                        .setContentTitle(title)
-                        .setContentText(text)
-                        .setContentIntent(open)
-                        .setAutoCancel(true)
-                        .build();
-                app.getSystemService(NotificationManager.class).notify(notificationId++, notification);
+                if (activity == null || text == null) return;
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                try {
+                    activity.startActivity(Intent.createChooser(send, null));
+                } catch (ActivityNotFoundException ignored) {
+                }
             });
         }
     }
@@ -205,9 +242,43 @@ class WebHost {
                     + "<p><a href='" + home + "'>Try again</a></p>";
             view.loadDataWithBaseURL(null, page, "text/html", "utf-8", null);
             // In the background nobody can tap "Try again", for example right after a restart.
-            main.postDelayed(() -> {
-                if (instance == WebHost.this) web.loadUrl(home);
-            }, 30000);
+            main.removeCallbacks(retry);
+            main.postDelayed(retry, 30000);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            // Also called for failed loads, so look for something only the real website has.
+            view.evaluateJavascript("!!document.querySelector('#splash,#intro,section[id^=view-]')", result -> {
+                if (view != web || !"true".equals(result)) return;
+                loadError = null;
+                main.removeCallbacks(retry);
+                // A freshly loaded page assumes the location works.
+                locationOk = true;
+                checkLocationState();
+            });
+        }
+
+        // Android closed or crashed the page's process. Without this the whole app would crash.
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web || instance != WebHost.this) return true;
+            main.removeCallbacks(retry);
+            if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
+            web.destroy();
+            filePicker = null;
+            loadError = null;
+            pageError = "The page stopped and was restarted.";
+            locationOk = true;
+            createWebView();
+            // Wait a little if it keeps happening.
+            long now = SystemClock.elapsedRealtime();
+            if (crashedAt != 0 && now - crashedAt < 30000) main.postDelayed(retry, 10000);
+            else web.loadUrl(home);
+            crashedAt = now;
+            if (activity != null) activity.webRebuilt();
+            else giveSize();
+            return true;
         }
     }
 

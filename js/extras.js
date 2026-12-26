@@ -39,7 +39,7 @@ function nextMonthly(text) {
 const ENTER = 150;  // metres from a place that counts as arriving
 const LEAVE = 250;  // further than this counts as leaving, so GPS jitter does not flap
 
-export function initExtras({ backend, getMe, getPartner, getMap, getPosition, send, toast, run, closeSheets, showSpot, onName }) {
+export function initExtras({ backend, getMe, getPartner, getMap, getPosition, send, toast, run, closeSheets, showSpot, onName, isOnline }) {
   let pair = null;
   let stored = null;        // the pair's node as saved (encrypted)
   let places = [];          // [{ id, name, lat, lng }]
@@ -105,7 +105,12 @@ export function initExtras({ backend, getMe, getPartner, getMap, getPosition, se
   async function sendSpot(type) {
     const position = await getPosition().catch(() => null);
     if (!position && type === "here") throw new Error("Your location is not ready yet. Try again in a moment.");
-    await send({ type, ...(position && { lat: position.lat, lng: position.lng }) });
+    const message = { type, ...(position && { lat: position.lat, lng: position.lng }) };
+    if (!isOnline()) {
+      run(null, () => send(message)); // goes out if the connection returns while the app is open
+      return toast(type === "sos" ? "No connection: SOS is NOT sent yet. Call or text them." : "No connection. Not sent yet.");
+    }
+    await send(message);
     toast(type === "sos" ? "SOS sent. If this is an emergency, also call for help." : `Sent to ${getPartner().name}.`);
   }
 

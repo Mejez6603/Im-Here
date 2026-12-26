@@ -74,9 +74,21 @@
         ".validate": "newData.hasChildren(['salt', 'q1', 'q2', 'codeHash', 'a1Hash', 'a2Hash'])"
       }
     },
+    "pushTokens": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".validate": "newData.isString() && newData.val().length < 400"
+      }
+    },
+    "resetNotice": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())",
+        ".write": "auth != null && auth.uid === $uid && !newData.exists() && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val()) && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val())"
+      }
+    },
     "links": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || data.val() === auth.uid || root.child('links').child(auth.uid).val() === $uid)",
+        ".read": "auth != null && (auth.uid === $uid || data.val() === auth.uid || (root.child('links').child(auth.uid).val() === $uid && !data.exists()))",
         ".write": "auth != null && auth.uid === $uid && (!root.child('revokedAt').child(auth.uid).exists() || auth.token.auth_time >= root.child('revokedAt').child(auth.uid).val()) && (!root.child('sessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('sessions').child(auth.uid).val())",
         ".validate": "newData.isString() && newData.val() !== $uid"
       }

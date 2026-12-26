@@ -10,13 +10,22 @@ android {
         applicationId "app.imhere"
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName "0.2.1"
+        // The build number goes up by itself on GitHub, so every new APK counts as an update.
+        def run = System.getenv("GITHUB_RUN_NUMBER")
+        versionCode run ? run.toInteger() + 10 : 10
+        versionName "0.3.0"
         // The website the app shows. Change this if you host your own copy.
         resValue "string", "web_url", "https://im-here-0w0.vercel.app/"
+        // Push notifications (Firebase console > Project settings > Your apps > Android app).
+        // While app ID, API key or sender ID is empty, push is switched off.
+        resValue "string", "fcm_app_id", ""
+        resValue "string", "fcm_api_key", ""
+        resValue "string", "fcm_project_id", "im-here-ff55a"
+        resValue "string", "fcm_sender_id", ""
     }
 
-    // A fixed signing key lets a new APK install over the old one. Without it, a debug key is used.
+    // A fixed signing key lets a new APK install over the old one. With it, a release APK is built;
+    // without it, a debug APK signed with a throwaway key.
     def keystore = System.getenv("KEYSTORE_FILE")
     if (keystore) {
         signingConfigs {
@@ -28,12 +37,21 @@ android {
             }
         }
         buildTypes {
-            debug { signingConfig signingConfigs.release }
+            release { signingConfig signingConfigs.release }
         }
+    }
+
+    lint {
+        checkReleaseBuilds false
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation platform("com.google.firebase:firebase-bom:33.7.0")
+    implementation "com.google.firebase:firebase-messaging"
 }

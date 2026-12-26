@@ -301,3 +301,25 @@ button.brand-chip { color: var(--text); font-family: inherit; }
 #about ul { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
 #about .soft { margin-top: 16px; }
 #about a { color: var(--accent); }
+
+/* Easier to read and to tap. */
+:root { --muted: #6a5965; }
+@media (prefers-color-scheme: dark) { :root { --muted: #b9a9b6; } }
+.primary, .bubble.mine { background: linear-gradient(120deg, #e02463, #7445e0); }
+.status-pill { background: #0b7a4b; }
+.status-pill.off { background: #6a5965; }
+.stats span, .actions button { font-size: .75rem; }
+.on-map, .tabs button { min-height: 40px; }
+#btn-profile-logout { margin-top: 14px; }
+body.paired #btn-logout { display: none; }
+#chat { height: calc(100% - 64px); max-height: none; }
+.tap-row { gap: 6px; }
+@media (max-width: 380px) { .tap-row .round, .taps button { width: 38px; height: 38px; min-width: 0; } }
+/* Still emoji that wiggle now and then: they move without decoding big animations all the time. */
+.taps button { animation: wiggle 4s ease-in-out infinite; }
+.taps button:nth-child(2) { animation-delay: .25s; }
+.taps button:nth-child(3) { animation-delay: .5s; }
+.taps button:nth-child(4) { animation-delay: .75s; }
+.taps button.sent { animation: wiggle .5s ease-in-out; }
+@keyframes wiggle { 0%, 86%, 100% { transform: none; } 90% { transform: rotate(-12deg) scale(1.15); } 95% { transform: rotate(10deg) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .taps button { animation: none; } }

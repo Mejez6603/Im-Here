@@ -119,10 +119,11 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     const flag = `imhere_pruned_${getMe().uid}`;
     if (localStorage.getItem(flag) === dayKey(Date.now())) return;
     const base = `history/${getMe().uid}/${getPartner().uid}`;
-    await Promise.all(Array.from({ length: 30 }, (_, i) => backend.set(`${base}/${dayKey(Date.now() - (KEEP_DAYS + i + 1) * DAY)}`, null)));
+    // Everything older than the limit, however long the app was not opened.
+    const old = await backend.range(base, { to: dayKey(Date.now() - KEEP_DAYS * DAY) }) || {};
+    await Promise.all(Object.keys(old).map(day => backend.set(`${base}/${day}`, null)));
     localStorage.setItem(flag, dayKey(Date.now()));
   }
-
   /* ---------- activity sheet ---------- */
 
   function hideTrail() {
@@ -157,10 +158,10 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     $("activity-list").textContent = "Loading…";
 
     const [from, to] = own ? [me.uid, partner.uid] : [partner.uid, me.uid];
-    const data = await backend.get(`history/${from}/${to}`) || {};
-    if (mine !== request) return;
     const today = new Date().setHours(0, 0, 0, 0);
     const since = today - (period - 1) * DAY;
+    const data = await backend.range(`history/${from}/${to}`, { from: dayKey(since) }) || {};
+    if (mine !== request) return;
     const points = Object.values(data).flatMap(day => Object.values(day)).filter(p => p.time >= since).sort((a, b) => a.time - b.time);
     const summary = summarize(points);
     stops = summary.stops;

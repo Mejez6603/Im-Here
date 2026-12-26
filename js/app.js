@@ -21,6 +21,9 @@ let theirPosition = null;
 let theirSharing = true;
 let watchId = null;
 let lastSent = 0;
+let online = true;      // connected to the database
+let offlineTimer;
+let locationOk = true;  // the phone can currently read its location
 let map = null;
 const markers = {};
 let line = null;        // { path, label } between the two dots
@@ -29,7 +32,13 @@ const stops = { session: [], invite: [], partner: [], paired: [] };
 
 const stop = group => { stops[group].forEach(fn => fn()); stops[group] = []; };
 const show = view => ["login", "signup", "code", "forgot", "home"].forEach(v => $(`view-${v}`).hidden = v !== view);
-const panel = name => ["unpaired", "waiting", "paired"].forEach(p => $(`panel-${p}`).hidden = p !== name);
+const panel = name => {
+  ["loading", "unpaired", "waiting", "paired"].forEach(p => $(`panel-${p}`).hidden = p !== name);
+  document.body.classList.toggle("paired", name === "paired");
+};
+// Remembered on this phone, so a disconnect that happened while the app was closed is noticed.
+const pairedKey = () => `imhere_paired_${me.uid}`;
+const soon = promise => Promise.race([promise, new Promise(done => setTimeout(done, 3000))]).catch(() => {});
 
 let toastTimer;
 function toast(message) {
@@ -65,7 +74,8 @@ const chat = initChat({
   getMe: () => me, getPartner: () => partner, getMap: () => map, getMarkers: () => markers, getKeys: () => keys,
   showSpot: (lat, lng) => features.showSpot(lat, lng),
   closeSheets: () => features.closeSheets(),
-  onPair: pair => extras?.onPair(pair)
+  onPair: pair => extras?.onPair(pair),
+  isOnline: () => online
 });
 extras = initExtras({
   backend, toast, run,
@@ -74,7 +84,8 @@ extras = initExtras({
   send: payload => chat.send(payload),
   showSpot: (lat, lng) => features.showSpot(lat, lng),
   closeSheets: () => features.closeSheets(),
-  onName: showPartnerName
+  onName: showPartnerName,
+  isOnline: () => online
 });
 
 // The nickname your partner chose replaces their username on screen.
@@ -185,8 +196,19 @@ onSubmit("form-reset", async (f, form) => {
   showCode(newCode);
 });
 
+onSubmit("form-questions", async (f, form) => {
+  await backend.changeQuestions(f);
+  form.reset();
+  toast("Security questions changed.");
+});
+
 onClick("btn-logout", async () => {
-  await forgetKeys(me.uid).catch(() => {});
+  if (!confirm("Log out? Your partner will stop seeing you, and you will need your password to come back.")) return;
+  const uid = me.uid;
+  stopTracking();
+  // Take my location and this phone's notifications away first. Do not wait long if offline.
+  await soon(Promise.all([backend.set(`locations/${uid}`, null), backend.set(`pushTokens/${uid}`, null)]));
+  await forgetKeys(uid).catch(() => {});
   await backend.signOut();
 });
 
@@ -199,10 +221,27 @@ backend.onAuth(user => {
     return show("login");
   }
   show("home");
-  panel("unpaired");
+  panel("loading");
   $("me-name").textContent = me.username;
-  run(null, () => startSession(me.uid));
+  openSession(me.uid);
 });
+
+// If starting fails (no signal), try again when the connection returns or after a while.
+function openSession(uid) {
+  run(null, async () => {
+    try { await startSession(uid); }
+    catch (error) {
+      const again = () => {
+        clearTimeout(timer);
+        removeEventListener("online", again);
+        if (me?.uid === uid) { stop("session"); openSession(uid); }
+      };
+      const timer = setTimeout(again, 15000);
+      addEventListener("online", again);
+      throw error;
+    }
+  });
+}
 
 /* ---------- one phone per account ---------- */
 // sessions/uid holds the time of the newest login. The database rules refuse older logins.
@@ -224,6 +263,26 @@ async function startSession(uid) {
   stops.session.push(backend.watch(`sessions/${uid}`, value => { if (value > mine) run(null, replaced); }));
   stops.session.push(backend.watch(`links/${uid}`, linked => run(null, () => onMyLink(linked))));
   stops.session.push(backend.watch(`sharing/${uid}`, value => { sharing = value !== false; applySharing(); }));
+  stops.session.push(backend.watch(".info/connected", value => {
+    clearTimeout(offlineTimer);
+    if (value !== false) { online = true; return render(); }
+    offlineTimer = setTimeout(() => { online = false; render(); }, 4000);
+  }));
+  // A pause tapped without signal must not be lost when the app closes.
+  if (localStorage.getItem(`imhere_pause_${uid}`)) run(null, () => backend.set(`sharing/${uid}`, false));
+  registerPush(uid);
+  setTimeout(() => me?.uid === uid && registerPush(uid), 10000); // the token can arrive late
+  run(null, async () => {
+    if (!await backend.get(`resetNotice/${uid}`).catch(() => null)) return;
+    alert("Your password was reset with your recovery code or answers. If that was not you, change your password and security questions now.");
+    await backend.set(`resetNotice/${uid}`, null);
+  });
+}
+
+// Which phone gets the notifications for this account.
+function registerPush(uid) {
+  const token = window.ImHereNative?.pushToken?.() || null;
+  backend.set(`pushTokens/${uid}`, token).catch(() => {});
 }
 
 const replaced = () => endSession("You were logged in on another phone. If that was not you, reset your password.");
@@ -263,6 +322,7 @@ async function onMyLink(uid) {
   partner = null;
   if (!uid) {
     window.ImHereNative?.setTracking(false); // not connected to anyone
+    localStorage.removeItem(pairedKey());
     panel("unpaired");
     const pending = localStorage.getItem(`imhere_invite_${me.uid}`);
     if (pending) watchInvite(pending);
@@ -280,13 +340,13 @@ async function onMyLink(uid) {
 async function onTheirLink(theirs) {
   if (!partner) return;
   if (theirs === me.uid) return startPaired();
-  if (partner.paired) {
+  if (partner.paired || localStorage.getItem(pairedKey()) === partner.uid) {
     toast(`${partner.name} disconnected.`);
     return disconnect();
   }
   panel("waiting");
   // If the inviter declines, the code disappears without a link back.
-  const code = sessionStorage.getItem("imhere_joined");
+  const code = localStorage.getItem("imhere_joined");
   if (code && !stops.invite.length) {
     stops.invite.push(backend.watch(`invites/${code}`, invite => run(null, async () => {
       if (invite || !partner || partner.paired) return;
@@ -298,7 +358,8 @@ async function onTheirLink(theirs) {
 }
 
 async function disconnect() {
-  sessionStorage.removeItem("imhere_joined");
+  localStorage.removeItem("imhere_joined");
+  localStorage.removeItem(pairedKey());
   await backend.set(`locations/${me.uid}`, null).catch(() => {});
   if (partner) await backend.set(`history/${me.uid}/${partner.uid}`, null).catch(() => {});
   await backend.set(`links/${me.uid}`, null);
@@ -321,9 +382,13 @@ function watchInvite(code) {
   if (window.QRCode) new window.QRCode($("invite-qr"), { text: `${location.origin}${location.pathname}#join=${code}`, width: 160, height: 160 });
   stops.invite.push(backend.watch(`invites/${code}`, invite => run(null, async () => {
     if (!invite || Date.now() - invite.created > DAY) return forgetInvite();
+    const asking = invite.claimedBy && invite.claimedBy !== requester;
     requester = invite.claimedBy || null;
     $("invite-request").hidden = !requester;
-    if (requester) $("request-name").textContent = await backend.get(`names/${requester}`) || "Someone";
+    if (!requester) return;
+    const name = await backend.get(`names/${requester}`) || "Someone";
+    $("request-name").textContent = name;
+    if (asking) window.ImHereNative?.notify(name, "Wants to connect with you. Open the app to answer.");
   })));
 }
 
@@ -366,12 +431,19 @@ onSubmit("form-join", async (f, form) => {
   if (invite.claimedBy) throw new Error("That code was already used.");
   await removeInvite(); // drop my own unused code
   await backend.set(`invites/${code}/claimedBy`, me.uid);
-  sessionStorage.setItem("imhere_joined", code);
+  localStorage.setItem("imhere_joined", code);
   await backend.set(`links/${me.uid}`, invite.from);
   form.reset();
 });
 
 onClick("btn-wait-cancel", disconnect);
+onClick("btn-share", async () => {
+  const text = `Join me on I'm-Here. My code: ${$("invite-code").textContent}\nGet the app: ${location.origin}/get.html`;
+  if (window.ImHereNative?.share) return window.ImHereNative.share(text);
+  if (navigator.share) return navigator.share({ text }).catch(() => {});
+  await navigator.clipboard.writeText(text);
+  toast("Invite copied.");
+});
 onClick("btn-disconnect", async () => {
   if (partner && confirm(`Disconnect from ${partner.name}? You will stop seeing each other's location.`)) await disconnect();
 });
@@ -388,8 +460,9 @@ if (joinCode) {
 function startPaired() {
   if (partner.paired) return;
   partner.paired = true;
+  localStorage.setItem(pairedKey(), partner.uid);
   stop("invite");
-  sessionStorage.removeItem("imhere_joined");
+  localStorage.removeItem("imhere_joined");
   theirPosition = null;
   theirSharing = true;
   panel("paired");
@@ -398,9 +471,9 @@ function startPaired() {
     window.L.control.attribution({ position: "bottomright", prefix: false }).addTo(map); // OpenStreetMap requires its credit
     map.on("resize", fitBoth); // the map may be created while the screen is hidden
     map.on("click", () => showCard(false));
+    new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
     window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
   }
-  new ResizeObserver(() => map?.invalidateSize()).observe($("map"));
   stops.paired.push(backend.watch(`locations/${partner.uid}`, value => { theirPosition = value; render(); }));
   stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
   stops.paired.push(...features.paired(), ...extras.paired(), ...chat.paired());
@@ -420,6 +493,7 @@ function applySharing() {
 
 // Inside the Android app, the phone itself reads the location, so it keeps working with the screen off.
 const native = () => window.ImHereNative;
+window.imHereLocationState = ok => { locationOk = ok; render(); };
 window.imHereLocation = (latitude, longitude, accuracy, battery) => {
   if (watchId !== null) run(null, () => sendPosition({ latitude, longitude, accuracy }, battery));
 };
@@ -435,8 +509,15 @@ function startTracking() {
   lastSent = 0;
   watchId = navigator.geolocation.watchPosition(
     p => run(null, () => sendPosition(p.coords)),
-    error => toast(error.code === 1 ? "Location permission is off. Allow it to share your location." : "Cannot get your location yet."),
+    locationFailed,
     { enableHighAccuracy: true, maximumAge: 5000 });
+}
+
+function locationFailed(error) {
+  if (error.code === 3) return; // only slow
+  if (locationOk) toast(error.code === 1 ? "Location permission is off. Allow it to share your location." : "Cannot get your location right now.");
+  locationOk = false;
+  render();
 }
 
 function stopTracking() {
@@ -447,37 +528,41 @@ function stopTracking() {
 
 async function sendPosition({ latitude, longitude, accuracy }, nativeBattery) {
   myPosition = { lat: latitude, lng: longitude, acc: Math.round(accuracy), time: Date.now() };
+  locationOk = true;
   render();
   if (Date.now() - lastSent < 10000) return;
   lastSent = Date.now();
   const battery = await navigator.getBattery?.().catch(() => null);
   if (battery) myPosition.battery = Math.round(battery.level * 100);
   else if (nativeBattery >= 0 && nativeBattery <= 100) myPosition.battery = nativeBattery;
-  if (sharing && partner?.paired) {
-    await backend.set(`locations/${me.uid}`, myPosition);
-    await features.record(myPosition);
-    extras.onPosition(myPosition);
+  if (sharing && partner?.paired && myPosition) {
+    const point = myPosition;
+    // Not awaited: without signal these wait, and the trail must still get every point.
+    run(null, () => backend.set(`locations/${me.uid}`, point));
+    run(null, () => features.record(point));
+    extras.onPosition(point);
   }
 }
 
 
-// Phones send nothing while standing still, so repeat the last position once a minute.
+// A browser sends nothing while you stand still, so ask again once a minute. Only a real new
+// reading is sent: an old position must never look current. The Android app reads on its own.
 setInterval(() => {
-  if (watchId !== null && myPosition && partner?.paired) {
-    myPosition.time = Date.now();
-    run(null, async () => {
-      await backend.set(`locations/${me.uid}`, myPosition);
-      await features.record(myPosition);
-    });
+  if (watchId !== null && watchId !== "app" && partner?.paired) {
+    navigator.geolocation.getCurrentPosition(p => run(null, () => sendPosition(p.coords)), locationFailed,
+      { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
   }
 }, 60000);
 setInterval(() => render(), 15000);
 
 onClick("btn-pause", async () => {
-  const next = !sharing;
-  if (!next) stopTracking();
-  await backend.set(`sharing/${me.uid}`, next);
-  if (!next) { myPosition = null; await backend.set(`locations/${me.uid}`, null); }
+  const next = !sharing, uid = me.uid;
+  if (next) localStorage.removeItem(`imhere_pause_${uid}`);
+  else { localStorage.setItem(`imhere_pause_${uid}`, "1"); stopTracking(); myPosition = null; }
+  const writes = [backend.set(`sharing/${uid}`, next)];
+  if (!next) writes.push(backend.set(`locations/${uid}`, null));
+  if (online) await Promise.all(writes);
+  else toast("No connection. Your partner will see this when you are back online.");
 });
 
 function fitBoth() {
@@ -500,6 +585,30 @@ function showCard(open) {
   }
 }
 $("btn-fold").addEventListener("click", () => showCard(false));
+// The details (and SOS and Pause) must be reachable even when your partner is not on the map.
+$("btn-more").addEventListener("click", () => {
+  const open = sheet.hidden;
+  features.closeSheets();
+  showCard(open);
+});
+$("btn-profile-logout").addEventListener("click", () => $("btn-logout").click());
+
+// The Android Back button closes what is on top. False means there was nothing to close.
+window.imHereBack = () => {
+  const open = id => !$(id).hidden;
+  if (open("sos-alert")) $("sos-ok").click();
+  else if (open("viewer")) $("viewer").click();
+  else if (open("about")) $("btn-about-close").click();
+  else if (open("intro")) $("btn-intro-skip").click();
+  else if (document.querySelector(".drawer:not([hidden])")) document.querySelector(".drawer:not([hidden]) [data-close]").click();
+  else if (!sheet.hidden) showCard(false);
+  else return false;
+  return true;
+};
+document.addEventListener("visibilitychange", () => {
+  render();
+  if (me && !document.hidden) registerPush(me.uid);
+});
 
 // Fit again only when someone really moved, so zooming by hand is not undone by GPS jitter.
 function keepBothVisible() {
@@ -528,6 +637,8 @@ function drawLine() {
   line.label.setLatLng([(a.lat + b.lat) / 2, (a.lng + b.lng) / 2]);
   const text = document.createElement("span");
   text.textContent = formatDistance(a.distanceTo(b));
+  if (line.text === text.textContent) return;
+  line.text = text.textContent;
   line.label.setIcon(window.L.divIcon({ html: text, className: "line-label", iconSize: [0, 0] }));
 }
 
@@ -556,19 +667,26 @@ function repaintMarkers() {
 }
 
 function render() {
-  if (!partner?.paired || !map) return;
+  // In the app the page keeps running in the background; drawing there only costs battery.
+  if (!partner?.paired || !map || (document.hidden && native())) return;
   const theirs = theirSharing ? theirPosition : null;
   place("me", sharing ? myPosition : null, me.username);
   place("them", theirs, partner.name);
   drawLine();
   keepBothVisible();
 
-  $("sharing-notice").textContent = sharing ? `● Sharing with ${partner.name}` : "❚❚ Sharing is paused";
-  $("sharing-notice").classList.toggle("off", !sharing);
+  const state = !online ? "No connection"
+    : !sharing ? "❚❚ Sharing is paused"
+    : !locationOk ? "Your location is off"
+    : !myPosition ? "Finding your location…"
+    : `● Sharing with ${partner.name}`;
+  $("sharing-notice").textContent = state;
+  $("sharing-notice").classList.toggle("off", !state.startsWith("●"));
   $("btn-pause").textContent = sharing ? "Pause sharing" : "Resume sharing";
 
   $("partner-status").textContent = !theirSharing ? "Paused sharing"
     : !theirs ? "Waiting for location…"
+    : Date.now() - theirs.time > 5 * 60000 ? `Old location · last seen ${ago(theirs.time)}`
     : `Updated ${ago(theirs.time)}`;
   $("distance").textContent = theirs && sharing && myPosition ? formatDistance(distanceMeters(myPosition, theirs)) : "–";
   $("battery").textContent = theirs?.battery != null ? `${theirs.battery}%` : "–";

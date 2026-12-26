@@ -69,7 +69,19 @@ export default {
     return next.match(/.{4}/g).join("-");
   },
 
+  async changeQuestions({ password, q1, a1, q2, a2 }) {
+    const db = load(), name = sessionStorage.getItem(KEY), user = db.users[name];
+    if (!user || user.password !== await hash(password, name)) throw new Error("Wrong username or password.");
+    const { salt } = user.recovery;
+    Object.assign(user.recovery, { q1, q2, a1Hash: await hash(cleanAnswer(a1), salt), a2Hash: await hash(cleanAnswer(a2), salt) });
+    save(db);
+  },
+
   async get(path) { return read(load(), path); },
+  async range(path, { from, to }) {
+    return Object.fromEntries(Object.entries(read(load(), path) || {}).filter(([k]) => (!from || k >= from) && (!to || k <= to)));
+  },
+  async push() {},
 
   async set(path, value) {
     const db = load();
