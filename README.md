@@ -48,6 +48,12 @@ Run this once on your own computer and follow what it prints (two GitHub secrets
 
 With the secrets set, GitHub builds a signed release APK that updates over the previous one. Uninstall the old debug app once before installing the first signed one.
 
+## More
+- Chat shows **Seen** and lets you react to your partner's messages.
+- **Are you OK?** asks for a one-tap answer; your partner is also told when your phone drops to 15% battery.
+- **Memories** pins a note and photo to a spot on your shared map (encrypted).
+- The Android app offers an **Update** button when a newer APK is published. To host your own copy, change the repository name in `js/update.js`.
+
 ## Photos
 The camera button in the chat sends a picture. It is shrunk on the phone (about 300 KB at most), end-to-end encrypted and stored in the Realtime Database. The free plan holds 1 GB, so your own photos are deleted once their message is older than the newest 100.
 After changing `database.rules.json`, publish it in the Firebase console.
@@ -57,7 +63,7 @@ Open `get.html` on the website (`/get.html`) for a QR code and a button that dow
 To host your own copy, change the link in `get.html`.
 
 ## Security
-- Chat, Love Taps, I'm Here, SOS, places, mood and the anniversary date are end-to-end encrypted (ECDH P-256 and AES-GCM in the browser). The database stores only scrambled text.
+- Chat, Love Taps, I'm Here, SOS, places, memories, mood and the anniversary date are end-to-end encrypted (ECDH P-256 and AES-GCM in the browser). The database stores only scrambled text.
 - Compare the security code at the top of the chat on both phones. It should be the same.
 - A password reset creates a new key, so older messages, photos, places and profiles can no longer be opened.
 - Signed-in users can change their security questions under their profile. After a reset, the next login shows a warning.

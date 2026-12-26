@@ -1,4 +1,4 @@
-// Encrypted chat, Love Taps, I'm Here and SOS messages.
+// Encrypted chat, Love Taps, I'm Here, SOS, check-ins, reactions and "Seen".
 import { randomCode } from "./util.js";
 import { sharedKey, seal, open } from "./crypto.js";
 import { tapIcon } from "./features.js";
@@ -13,7 +13,7 @@ const el = (tag, className, text) => {
 const clock = time => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const DAY = 86400000;
 
-export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKeys, toast, run, showSpot, closeSheets, onPair, isOnline }) {
+export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKeys, toast, run, showSpot, closeSheets, onPair, isOnline, getPosition }) {
   let pair = null;      // { key, code } shared with the partner
   let raw = [];         // [id, stored message], oldest first
   let messages = [];    // the same, decrypted
@@ -25,8 +25,15 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   const opened = new Map(); // message id -> decrypted message
   const tidied = new Set(); // old messages already checked for a photo to delete
   const SHOWN = 100;        // newest messages kept in the chat
-  let older = [];           // the few before those
+  let older = [];           // the ones before those
   let stick = true;         // scroll to the newest message
+  let reactions = new Map(); // message id -> { uid: emoji }
+  let theirSeen = 0;        // time of the newest message your partner has read
+  let mySeen = 0;
+  let reacting = null;      // id of the message with the emoji bar open
+  const REACTIONS = ["❤️", "😂", "😮", "😢", "👍"];
+  // The server and the Android app know these kinds; everything else is an ordinary message.
+  const PUSH = ["photo", "tap", "sos", "here", "place"];
 
   const chatKey = () => [getMe().uid, getPartner().uid].sort().join("_");
   const flag = name => `imhere_${name}_${getMe().uid}_${chatKey()}`;
@@ -39,14 +46,20 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const from = getMe().uid, time = Date.now();
     const box = await seal(pair.key, payload, `${from}|${time}`);
     await backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from, time, ...box });
-    backend.push(payload.type === "text" ? "message" : payload.type);
+    if (payload.type === "react" && !payload.emoji) return; // taking a reaction back is silent
+    backend.push(PUSH.includes(payload.type) ? payload.type : "message");
   }
 
   async function refresh() {
     const current = ++version;
     const list = await Promise.all(raw.map(decrypt));
     if (current !== version || !paired()) return;
-    messages = list;
+    reactions = new Map();
+    for (const m of list) if (m.type === "react") reactions.set(m.to, { ...reactions.get(m.to), [m.from]: m.emoji });
+    const real = list.filter(m => m.type !== "react");
+    messages = real.slice(-SHOWN);
+    older = real.slice(0, -SHOWN);
+    arrivedReactions(list);
     render();
     react();
     tidy();
@@ -63,11 +76,10 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   // Photos of messages that have dropped out of the chat would only fill the free storage.
   async function tidy() {
-    for (const entry of older) {
-      if (entry[1].from !== getMe()?.uid || tidied.has(entry[0]) || !pair) continue;
-      tidied.add(entry[0]);
-      const message = await decrypt(entry);
-      if (message.type === "photo") run(null, () => backend.set(`photos/${chatKey()}/${message.photo}`, null));
+    for (const m of older) {
+      if (m.from !== getMe()?.uid || m.type !== "photo" || tidied.has(m.id)) continue;
+      tidied.add(m.id);
+      run(null, () => backend.set(`photos/${chatKey()}/${m.photo}`, null));
     }
   }
 
@@ -92,13 +104,19 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     }
   }
 
-  async function sendPhoto(file) {
+  // Shrinks, encrypts and stores a picture. Memories use this too.
+  async function addPhoto(file) {
     if (!pair) throw new Error(`${getPartner().name} needs to log in again before you can send photos.`);
-    toast("Sending photo...");
     const { url, w, h } = await shrink(file);
     const id = `${Date.now()}_${randomCode(6)}`;
     const box = await seal(pair.key, url, `photo|${id}`);
     await backend.set(`photos/${chatKey()}/${id}`, { from: getMe().uid, ...box });
+    return { id, w, h };
+  }
+
+  async function sendPhoto(file) {
+    toast("Sending photo...");
+    const { id, w, h } = await addPhoto(file);
     await send({ type: "photo", photo: id, w, h });
     toast("Photo sent.");
   }
@@ -172,14 +190,61 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       bubble.append(el("span", "", `🆘 SOS from ${mine ? "you" : partnerName()}`));
     } else if (m.type === "place") {
       bubble.append(el("span", "", `🏠 ${who(m)} ${m.action} ${m.place}`));
+    } else if (m.type === "check") {
+      bubble.append(el("span", "", mine ? `💚 You asked: are you okay?` : `💚 ${partnerName()} asks: are you okay?`));
+    } else if (m.type === "ok") {
+      bubble.append(el("span", "", `✅ ${who(m)}: I'm okay`));
+    } else if (m.type === "battery") {
+      bubble.append(el("span", "", `🪫 ${mine ? "Your" : `${partnerName()}'s`} phone was at ${Number(m.level)}%`));
     } else if (m.type === "locked") {
       bubble.append(el("span", "", "🔒 This message cannot be opened on this account."));
     } else {
       bubble.append(el("span", "", m.text));
     }
     if (m.lat != null) bubble.append(mapButton(m));
-    bubble.append(el("time", "", (m.plain ? "not encrypted · " : "") + clock(m.time)));
+    const foot = el("time", "", (m.plain ? "not encrypted · " : "") + clock(m.time));
+    bubble.append(foot);
+    const given = Object.values(reactions.get(m.id) || {}).filter(Boolean);
+    if (given.length) bubble.append(el("span", "reaction-badge", given.join("")));
+    if (!mine && m.type !== "locked") foot.append(reactButton(m));
+    if (!mine && reacting === m.id) bubble.append(reactBar(m));
     return bubble;
+  }
+
+  function reactButton(m) {
+    const button = el("button", "react-open", "☺");
+    button.type = "button";
+    button.setAttribute("aria-label", "React to this message");
+    button.addEventListener("click", () => { reacting = reacting === m.id ? null : m.id; render(); });
+    return button;
+  }
+
+  function reactBar(m) {
+    const bar = el("div", "react-bar"), current = reactions.get(m.id)?.[getMe().uid];
+    for (const emoji of REACTIONS) {
+      const button = el("button", emoji === current ? "on" : "", emoji);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        reacting = null;
+        run(button, () => send({ type: "react", to: m.id, emoji: emoji === current ? "" : emoji }));
+        render();
+      });
+      bar.append(button);
+    }
+    return bar;
+  }
+
+  // "Seen" goes under the newest of my messages your partner has read.
+  function seenLabel(list) {
+    const last = messages.filter(m => m.from === getMe().uid && m.time <= theirSeen).at(-1);
+    if (last && last === messages.filter(m => m.from === getMe().uid).at(-1)) list.querySelector(`[data-id="${last.id}"]`)?.after(el("small", "seen", "Seen"));
+  }
+
+  function markSeen() {
+    const latest = messages.filter(m => m.from !== getMe().uid).at(-1)?.time;
+    if (!latest || latest <= mySeen || $("chat").hidden || document.hidden) return;
+    mySeen = latest;
+    backend.set(`seen/${chatKey()}/${getMe().uid}`, latest).catch(() => { mySeen = 0; });
   }
 
   function render() {
@@ -194,7 +259,13 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       ? `🔒 End-to-end encrypted · security code ${pair.code}`
       : `${partnerName()} needs to log in again to turn on secure chat.`;
     if (!messages.length) list.append(el("p", "hint", `Say hi to ${partnerName()} 👋`));
-    messages.forEach(m => list.append(bubbleFor(m)));
+    messages.forEach(m => {
+      const bubble = bubbleFor(m);
+      bubble.dataset.id = m.id;
+      list.append(bubble);
+    });
+    seenLabel(list);
+    markSeen();
     list.scrollTop = bottom ? list.scrollHeight : from;
     // Pictures load after this, so stay at the newest message.
     if (bottom) list.querySelectorAll("img").forEach(img => img.addEventListener("load", () => list.scrollTop = list.scrollHeight, { once: true }));
@@ -218,8 +289,51 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     if (m.type === "photo") return "Sent you a photo";
     if (m.type === "sos") return "SOS! Open the app now.";
     if (m.type === "place") return `${m.action} ${m.place}`;
+    if (m.type === "check") return "Are you okay?";
+    if (m.type === "ok") return "I'm okay";
+    if (m.type === "battery") return `Phone battery is at ${Number(m.level)}%`;
     return m.text;
   }
+
+  let reacted = null; // reaction ids already handled
+  function arrivedReactions(list) {
+    if (!loaded) return;
+    const mine = list.filter(m => m.type === "react" && m.from !== getMe().uid);
+    const news = reacted && mine.filter(m => m.emoji && !reacted.has(m.id)).at(-1);
+    reacted = new Set(mine.map(m => m.id));
+    if (news) window.ImHereNative?.notify(partnerName(), `Reacted ${news.emoji} to your message`);
+  }
+
+  // Your partner asked if you are okay. It stays until you answer, or for an hour.
+  function checkIn() {
+    const ask = messages.filter(m => m.type === "check" && m.from !== getMe().uid && m.time > Date.now() - 3600000).at(-1);
+    const answered = ask && messages.some(m => m.from === getMe().uid && (m.type === "ok" || m.type === "sos") && m.time > ask.time);
+    if (!ask || answered || ask.time <= Number(localStorage.getItem(flag("check")) || 0)) { $("check-alert").hidden = true; return; }
+    if (!$("check-alert").hidden && $("check-alert").dataset.time === String(ask.time)) return;
+    $("check-alert").dataset.time = ask.time;
+    $("check-text").textContent = `${partnerName()} is asking at ${clock(ask.time)}.`;
+    $("check-alert").hidden = false;
+    navigator.vibrate?.([200, 100, 200]);
+  }
+  const closeCheck = () => {
+    localStorage.setItem(flag("check"), $("check-alert").dataset.time);
+    $("check-alert").hidden = true;
+  };
+  async function answer(type) {
+    const position = await getPosition().catch(() => null);
+    await send({ type, ...(position && { lat: position.lat, lng: position.lng }) });
+    closeCheck();
+    toast(type === "sos" ? "SOS sent. If this is an emergency, also call for help." : "Answer sent.");
+  }
+  $("check-ok").addEventListener("click", e => run(e.currentTarget, () => answer("ok")));
+  $("check-help").addEventListener("click", e => run(e.currentTarget, () => answer("sos")));
+  $("check-later").addEventListener("click", closeCheck);
+  $("btn-check").addEventListener("click", e => run(e.currentTarget, async () => {
+    if (!isOnline()) throw new Error("No connection. Not sent.");
+    await send({ type: "check" });
+    toast(`Asked ${getPartner().name}. You will be told when they answer.`);
+  }));
+  document.addEventListener("visibilitychange", () => { if (paired()) render(); });
 
   // Flies the emoji from the sender to the receiver along the distance line.
   function fly(emoji, mine) {
@@ -278,9 +392,13 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const sos = messages.filter(m => m.type === "sos" && m.from !== getMe().uid && m.time > Date.now() - DAY).at(-1);
     if (sos && sos.time > Number(localStorage.getItem(flag("sos")) || 0) && $("sos-alert").hidden) showSos(sos);
 
+    checkIn();
     if (!first) {
-      const news = fresh.filter(m => m.from !== getMe().uid && (m.type === "place" || m.type === "here")).at(-1);
-      if (news) toast(news.type === "here" ? `📍 ${partnerName()}: I'm here!` : `🏠 ${partnerName()} ${news.action} ${news.place}`);
+      const news = fresh.filter(m => m.from !== getMe().uid && ["place", "here", "ok", "battery"].includes(m.type)).at(-1);
+      if (news) toast(news.type === "here" ? `📍 ${partnerName()}: I'm here!`
+        : news.type === "ok" ? `✅ ${partnerName()} is okay`
+        : news.type === "battery" ? `🪫 ${partnerName()}'s phone is at ${Number(news.level)}%`
+        : `🏠 ${partnerName()} ${news.action} ${news.place}`);
     }
 
     const played = Number(localStorage.getItem(flag("tap")) || 0);
@@ -299,11 +417,14 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       button.classList.remove("sent");
       void button.offsetWidth;
       button.classList.add("sent");
+      $("tap-tray").hidden = true;
       if (Date.now() - lastTap < 800) return;
       lastTap = Date.now();
       run(null, () => send({ type: "tap", text: button.dataset.tap }));
     });
   });
+
+  $("btn-more-taps").addEventListener("click", () => { $("tap-tray").hidden = !$("tap-tray").hidden; });
 
   $("btn-chat").addEventListener("click", () => {
     closeSheets();
@@ -330,6 +451,9 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   return {
     send,
+    addPhoto: async file => (await addPhoto(file)).id,
+    loadPhoto,
+    key: () => pair?.key,
     // Redraw after your partner's name changed.
     refresh() {
       if (!paired()) return;
@@ -345,11 +469,10 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
         })),
         backend.watch(`chats/${chatKey()}`, value => {
           loaded = true;
-          const all = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
-          older = all.slice(0, -SHOWN);
-          raw = all.slice(-SHOWN);
+          raw = Object.entries(value || {}).sort(([a], [b]) => a.localeCompare(b));
           run(null, refresh);
-        }, SHOWN + 30)
+        }, SHOWN * 2 + 30), // reactions are messages too, so ask for more than are shown
+        backend.watch(`seen/${chatKey()}/${getPartner().uid}`, value => { theirSeen = Number(value) || 0; render(); })
       ];
     },
     reset() {
@@ -363,6 +486,12 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
       opened.clear();
       tidied.clear();
       older = [];
+      reactions = new Map();
+      reacted = null;
+      reacting = null;
+      theirSeen = mySeen = 0;
+      $("check-alert").hidden = true;
+      $("tap-tray").hidden = true;
       $("viewer").hidden = true;
       onPair(null);
       $("unread").hidden = true;

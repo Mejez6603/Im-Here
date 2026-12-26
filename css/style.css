@@ -371,3 +371,43 @@ details[open] { padding-bottom: 6px; }
 #about .card p:last-child { margin-bottom: 0; }
 #about .tip { display: flex; gap: 10px; align-items: flex-start; }
 #about .soft { margin-top: 6px; }
+
+/* More Love Taps. */
+.more-taps { font-size: 1.3rem; font-weight: 800; color: var(--soft-text); animation: none !important; }
+.tap-tray { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 0 6px 8px; padding: 10px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); pointer-events: auto; }
+.tap-tray[hidden] { display: none; }
+.tap-tray button { min-width: 0; height: 44px; padding: 0; border-radius: 14px; background: var(--field); font-size: 1.5rem; }
+.tap-tray button:active { transform: scale(1.2); }
+@media (max-width: 380px) { .tap-row { gap: 4px; } .taps { gap: 3px; } }
+.actions { grid-template-columns: repeat(3, 1fr); }
+
+/* Seen and reactions. */
+.react-open { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: transparent; color: inherit; font-size: 1.1rem; line-height: 1; vertical-align: middle; }
+.react-bar { display: flex; gap: 2px; margin-top: 6px; padding: 4px; border-radius: 999px; background: var(--card); }
+.react-bar button { min-width: 38px; height: 38px; padding: 0; border-radius: 50%; background: transparent; font-size: 1.25rem; }
+.react-bar button.on { background: var(--soft); }
+.reaction-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--card); color: var(--text); font-size: .95rem; }
+.seen { align-self: flex-end; margin: -2px 6px 2px 0; font-size: .72rem; font-weight: 700; color: var(--muted); }
+.bubble.check, .bubble.ok, .bubble.battery { font-weight: 700; }
+
+/* Are you okay. */
+#check-alert { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+#check-alert[hidden] { display: none; }
+#check-alert .sheet { width: 100%; max-width: 360px; margin: 0; }
+
+/* Memories. */
+#memories { height: calc(100% - 64px); max-height: none; }
+.pin { display: block; font-size: 1.7rem; line-height: 34px; text-align: center; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.memory h3 { margin-bottom: 2px !important; }
+.memory small { display: block; color: var(--muted); font-weight: 700; }
+.memory p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.memory img { display: block; width: 100%; max-height: 260px; margin-top: 10px; object-fit: cover; border-radius: 14px; cursor: pointer; }
+.memory-actions { display: flex; gap: 6px; margin-top: 10px; }
+#memory-add { margin-bottom: 10px; }
+
+/* New app version. */
+.update-bar { position: absolute; top: 120px; left: 12px; right: 12px; z-index: 1120; display: flex; align-items: center; gap: 10px; max-width: 420px; margin: 0 auto; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: .85rem; font-weight: 700; pointer-events: auto; }
+.update-bar[hidden] { display: none; }
+.update-bar span { flex: 1; }
+.update-bar a { padding: 9px 16px; border-radius: 999px; background: linear-gradient(120deg, #e02463, #7445e0); color: #fff; text-decoration: none; }
+.update-bar button { min-width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--field); color: var(--text); }

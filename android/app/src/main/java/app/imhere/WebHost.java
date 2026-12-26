@@ -200,6 +200,17 @@ class WebHost {
             main.post(() -> Alerts.fromPage(app, title, text));
         }
 
+        /** The build number, so the website can tell when a newer APK is out. */
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public int version() {
+            try {
+                return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode;
+            } catch (PackageManager.NameNotFoundException e) {
+                return 0;
+            }
+        }
+
         @JavascriptInterface
         public String pushToken() {
             return Push.token(app);

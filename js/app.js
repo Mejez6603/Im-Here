@@ -2,6 +2,8 @@ import { firebaseConfig } from "./config.js";
 import { randomCode, cleanCode, cleanUsername, validUsername, distanceMeters, formatDistance, ago } from "./util.js";
 import { initFeatures, paintAvatar } from "./features.js";
 import { initChat } from "./chat.js";
+import { initMemories } from "./memories.js";
+import { initUpdate } from "./update.js";
 import { initExtras } from "./extras.js";
 import { unlockKeys, loadKeys, forgetKeys } from "./crypto.js";
 
@@ -69,14 +71,25 @@ const features = initFeatures({
 });
 
 let extras = null;
+let memories = null;
 const chat = initChat({
   backend, toast, run,
   getMe: () => me, getPartner: () => partner, getMap: () => map, getMarkers: () => markers, getKeys: () => keys,
   showSpot: (lat, lng) => features.showSpot(lat, lng),
   closeSheets: () => features.closeSheets(),
-  onPair: pair => extras?.onPair(pair),
-  isOnline: () => online
+  onPair: pair => { extras?.onPair(pair); memories?.onPair(); },
+  isOnline: () => online,
+  getPosition: () => currentPosition()
 });
+memories = initMemories({
+  backend, toast, run,
+  getMe: () => me, getPartner: () => partner, getMap: () => map,
+  getPosition: () => currentPosition(),
+  getKey: () => chat.key(), addPhoto: chat.addPhoto, loadPhoto: chat.loadPhoto,
+  showSpot: (lat, lng) => features.showSpot(lat, lng),
+  closeSheets: () => features.closeSheets()
+});
+initUpdate();
 extras = initExtras({
   backend, toast, run,
   getMe: () => me, getPartner: () => partner, getMap: () => map,
@@ -319,6 +332,7 @@ async function onMyLink(uid) {
   features.reset();
   chat.reset();
   extras.reset();
+  memories.reset();
   partner = null;
   if (!uid) {
     window.ImHereNative?.setTracking(false); // not connected to anyone
@@ -476,7 +490,7 @@ function startPaired() {
   }
   stops.paired.push(backend.watch(`locations/${partner.uid}`, value => { theirPosition = value; render(); }));
   stops.paired.push(backend.watch(`sharing/${partner.uid}`, value => { theirSharing = value !== false; render(); }));
-  stops.paired.push(...features.paired(), ...extras.paired(), ...chat.paired());
+  stops.paired.push(...features.paired(), ...extras.paired(), ...chat.paired(), ...memories.paired());
   applySharing();
   if (!localStorage.getItem("imhere_card_hint")) {
     localStorage.setItem("imhere_card_hint", "1");
@@ -513,6 +527,16 @@ function startTracking() {
     { enableHighAccuracy: true, maximumAge: 5000 });
 }
 
+// Tells your partner once when this phone is nearly empty, so silence does not worry them.
+function watchBattery(level) {
+  if (level == null || level < 0) return;
+  const flag = `imhere_lowbattery_${me.uid}`;
+  if (level >= 25) return localStorage.removeItem(flag);
+  if (level > 15 || !online || localStorage.getItem(flag)) return;
+  localStorage.setItem(flag, "1");
+  chat.send({ type: "battery", level }).catch(() => localStorage.removeItem(flag));
+}
+
 function locationFailed(error) {
   if (error.code === 3) return; // only slow
   if (locationOk) toast(error.code === 1 ? "Location permission is off. Allow it to share your location." : "Cannot get your location right now.");
@@ -537,6 +561,7 @@ async function sendPosition({ latitude, longitude, accuracy }, nativeBattery) {
   else if (nativeBattery >= 0 && nativeBattery <= 100) myPosition.battery = nativeBattery;
   if (sharing && partner?.paired && myPosition) {
     const point = myPosition;
+    watchBattery(point.battery);
     // Not awaited: without signal these wait, and the trail must still get every point.
     run(null, () => backend.set(`locations/${me.uid}`, point));
     run(null, () => features.record(point));
@@ -597,6 +622,8 @@ $("btn-profile-logout").addEventListener("click", () => $("btn-logout").click())
 window.imHereBack = () => {
   const open = id => !$(id).hidden;
   if (open("sos-alert")) $("sos-ok").click();
+  else if (open("check-alert")) $("check-later").click();
+  else if (open("tap-tray")) $("tap-tray").hidden = true;
   else if (open("viewer")) $("viewer").click();
   else if (open("about")) $("btn-about-close").click();
   else if (open("intro")) $("btn-intro-skip").click();

@@ -125,6 +125,12 @@
       <span class="chip"><button id="btn-profile" class="profile-btn" aria-label="My profile"><span id="my-avatar" class="avatar small"></span><span id="me-name"></span></button><input id="photo-input" type="file" accept="image/*" hidden><button id="btn-logout" class="link">Log out</button></span>
     </header>
 
+    <div id="update-bar" class="update-bar" hidden>
+      <span>A new app version is ready.</span>
+      <a id="update-link">Update</a>
+      <button id="update-later" aria-label="Not now">✕</button>
+    </div>
+
     <div id="panel-loading" class="page" hidden>
       <div class="sheet center">
         <div class="big-icon pulse">📍</div>
@@ -175,12 +181,27 @@
       <div id="map"></div>
       <div id="sharing-notice" class="status-pill"></div>
       <div class="bottom">
+        <div id="tap-tray" class="tap-tray" role="group" aria-label="More Love Taps" hidden>
+          <button data-tap="🥰" aria-label="Send 🥰">🥰</button>
+          <button data-tap="😍" aria-label="Send 😍">😍</button>
+          <button data-tap="🌹" aria-label="Send 🌹">🌹</button>
+          <button data-tap="🔥" aria-label="Send 🔥">🔥</button>
+          <button data-tap="😂" aria-label="Send 😂">😂</button>
+          <button data-tap="😭" aria-label="Send 😭">😭</button>
+          <button data-tap="😡" aria-label="Send 😡">😡</button>
+          <button data-tap="😴" aria-label="Send 😴">😴</button>
+          <button data-tap="🤔" aria-label="Send 🤔">🤔</button>
+          <button data-tap="👋" aria-label="Send 👋">👋</button>
+          <button data-tap="🎉" aria-label="Send 🎉">🎉</button>
+          <button data-tap="🍔" aria-label="Send 🍔">🍔</button>
+        </div>
         <div class="tap-row">
           <div class="taps" role="group" aria-label="Love Taps">
             <button data-tap="💕" aria-label="Send love">💕</button>
             <button data-tap="🤗" aria-label="Send a hug">🤗</button>
             <button data-tap="😘" aria-label="Send a kiss">😘</button>
             <button data-tap="🥺" aria-label="Send I miss you">🥺</button>
+            <button id="btn-more-taps" class="more-taps" aria-label="More Love Taps">＋</button>
           </div>
           <button id="btn-chat" class="round chat-round" aria-label="Messages">💬<span id="unread" class="unread" hidden></span></button>
           <button id="btn-more" class="round" aria-label="More: SOS, pause and details">☰</button>
@@ -205,6 +226,8 @@
             <button id="btn-here"><i>📍</i>I'm Here</button>
             <button id="btn-places"><i>🏠</i>Places</button>
             <button id="btn-us"><i>💞</i>Us</button>
+            <button id="btn-check"><i>💚</i>Are you OK?</button>
+            <button id="btn-memories"><i>📌</i>Memories</button>
             <button id="btn-sos" aria-label="SOS, hold for two seconds"><i>🆘</i>Hold SOS</button>
           </div>
           <div class="foot">
@@ -330,6 +353,23 @@
         <p class="hint">In a browser, keep this page open. The Android app keeps sharing when it is closed.</p>
       </div>
 
+      <div id="memories" class="drawer" hidden>
+        <div class="drawer-head"><h2>Memories</h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <div class="scroll">
+          <details id="memory-add"><summary><span>📌</span>Add a memory</summary>
+            <form id="form-memory">
+              <label class="field">Title <input name="title" maxlength="40" placeholder="Our first date" autocomplete="off"></label>
+              <label class="field">Note <textarea name="note" maxlength="200" rows="2"></textarea></label>
+              <label class="field">Date <input name="date" type="date"></label>
+              <label class="field">Photo <input name="photo" type="file" accept="image/*"></label>
+              <button class="primary">Pin where I am</button>
+              <button type="button" id="btn-memory-pick" class="soft">Pick a spot on the map</button>
+            </form>
+          </details>
+          <div id="memory-list"></div>
+        </div>
+      </div>
+
       <div id="chat" class="drawer" hidden>
         <div class="drawer-head"><h2 id="chat-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
         <p id="chat-secure" class="hint"></p>
@@ -361,7 +401,7 @@
         <span class="logo-badge"><svg><use href="#logo"/></svg></span>
         <h2 id="about-title">I'm-Here</h2>
         <p class="hero-bio">Always close, even when apart.</p>
-        <span class="tag">Version 0.3.0</span>
+        <span class="tag">Version 0.4.0</span>
       </div>
       <div class="features">
         <div><span>🗺️</span>Live map</div>
@@ -379,12 +419,23 @@
       </div>
       <div class="card">
         <h3>🔒 Privacy</h3>
-        <p>Chat, photos, places, mood, anniversary and profiles are end-to-end encrypted.</p>
+        <p>Chat, photos, places, memories, mood, anniversary and profiles are end-to-end encrypted.</p>
         <p>Location and activity are not. In the app only your partner sees them, but whoever runs the database could. Activity is kept for 31 days.</p>
         <p>You can pause or disconnect at any time.</p>
       </div>
       <button id="btn-about-intro" class="soft">See the intro again</button>
       <p class="hint center">Made by Mejez Studio &middot; <a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">Open source</a></p>
+    </div>
+  </div>
+
+  <div id="check-alert" role="alertdialog" aria-labelledby="check-title" hidden>
+    <div class="sheet center">
+      <div class="big-icon pulse">💚</div>
+      <h2 id="check-title">Are you okay?</h2>
+      <p id="check-text"></p>
+      <button id="check-ok" class="primary">I'm okay</button>
+      <button id="check-help" class="soft danger">I need you (send SOS)</button>
+      <button id="check-later" class="link">Later</button>
     </div>
   </div>
 

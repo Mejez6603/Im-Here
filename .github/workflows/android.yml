@@ -53,3 +53,5 @@ jobs:
             gh release create android-latest --title "I'm-Here for Android" \
               --notes "Download Im-Here.apk on your Android phone and open it to install."
           gh release upload android-latest Im-Here.apk --clobber
+          # The website reads the build number to offer the update.
+          gh release edit android-latest --notes "Download Im-Here.apk on your Android phone and open it to install. Build $((GITHUB_RUN_NUMBER + 10))"
