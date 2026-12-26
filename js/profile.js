@@ -26,42 +26,46 @@ export function readForm() {
   return values;
 }
 
-// Sections of your partner's profile page: [title, [[label, value]]].
+// Cards on your partner's profile page: [title, [[icon, label, value]]].
 function sections(p) {
-  const birthday = p.birthday && new Date(`${p.birthday}T00:00`).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
   return [
-    ["About", [["About", p.about], ["Birthday", birthday], ["Love language", p.love], ["Phone", p.phone]]],
-    ["Favorites", [["Food", p.favFood], ["Drink", p.favDrink], ["Color", p.favColor], ["Flower", p.favFlower]]],
-    ["Gift ideas", [["Wishlist", p.wishlist], ["Shirt", p.shirt], ["Shoes", p.shoe], ["Ring", p.ring]]],
-    ["Emergency", [["Blood type", p.blood], ["Allergies", p.allergies]]]
+    ["Favorites", [["🍜", "Food", p.favFood], ["🥤", "Drink", p.favDrink], ["🎨", "Color", p.favColor], ["🌷", "Flower", p.favFlower]]],
+    ["Gift ideas", [["🎁", "Wishlist", p.wishlist], ["👕", "Shirt", p.shirt], ["👟", "Shoes", p.shoe], ["💍", "Ring", p.ring]]],
+    ["Emergency", [["🩸", "Blood type", p.blood], ["⚠️", "Allergies", p.allergies]]]
   ];
 }
+
+const make = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+};
 
 export function showProfiles(mine, theirs, name) {
   const body = $("their-profile");
   body.textContent = "";
   for (const [title, rows] of sections(theirs)) {
-    const filled = rows.filter(([, value]) => value);
+    const filled = rows.filter(([, , value]) => value);
     if (!filled.length) continue;
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    const list = document.createElement("dl");
-    for (const [label, value] of filled) {
-      const term = document.createElement("dt"), detail = document.createElement("dd");
-      term.textContent = label;
-      detail.textContent = value;
-      list.append(term, detail);
+    const card = make("div", "card"), grid = make("div", "facts");
+    for (const [icon, label, value] of filled) {
+      // Long answers get the whole row.
+      const fact = make("div", value.length > 18 ? "fact wide" : "fact");
+      fact.append(make("small", "", `${icon} ${label}`), make("span", "", value));
+      grid.append(fact);
     }
-    body.append(heading, list);
+    card.append(make("h3", "", title), grid);
+    body.append(card);
   }
-  if (!body.children.length) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = `${name} has not added anything yet.`;
-    body.append(empty);
-  }
-  $("their-title").textContent = name;
 
+  const birthday = theirs.birthday && new Date(`${theirs.birthday}T00:00`).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
+  const tags = [birthday && `🎂 ${birthday}`, theirs.love && `💞 ${theirs.love}`, theirs.phone && `📱 ${theirs.phone}`].filter(Boolean);
+  $("their-tags").replaceChildren(...tags.map(text => make("span", "tag", text)));
+  $("their-bio").textContent = theirs.about || "";
+  $("their-bio").hidden = !theirs.about;
+  if (!body.children.length && !tags.length && !theirs.about) body.append(make("p", "hint center", `${name} has not added anything yet.`));
+  $("their-title").textContent = name;
   const style = document.documentElement.style;
   for (const [property, color] of [["--me-color", mine.color], ["--them-color", theirs.color]]) {
     if (COLORS.includes(color)) style.setProperty(property, color);

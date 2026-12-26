@@ -240,40 +240,43 @@
       <div id="profile" class="drawer" hidden>
         <div class="drawer-head"><h2>My profile</h2><button class="back" data-close aria-label="Close">✕</button></div>
         <div class="scroll">
-          <div class="profile-top">
-            <span id="profile-avatar" class="avatar big"></span>
-            <div><b id="profile-name"></b><br><button id="btn-photo" class="soft">Change photo</button><button id="btn-photo-clear" class="link">Remove photo</button></div>
+          <div class="hero">
+            <span id="profile-avatar" class="avatar hero-avatar"></span>
+            <b id="profile-name" class="hero-name"></b>
+            <div class="hero-actions"><button id="btn-photo" class="chip-btn">📷 Change photo</button><button id="btn-photo-clear" class="chip-btn plain">Remove</button></div>
           </div>
           <form id="form-profile">
+              <div class="card">
               <label class="field">Nickname <input name="nickname" maxlength="20" placeholder="What your partner sees" autocomplete="off"></label>
               <label class="field">Birthday <input id="profile-birthday" name="birthday" type="date"></label>
               <label class="field">About me <input id="profile-about" name="about" maxlength="80" placeholder="A short line for your partner"></label>
               <label class="field">Phone number <input name="phone" type="tel" maxlength="20" placeholder="Adds a Call button for your partner"></label>
-              <fieldset class="swatches"><legend>My color on the map</legend><label><input type="radio" name="color" value="" checked><span class="swatch none" title="Default"></span></label><label><input type="radio" name="color" value="#ff4d7d" aria-label="Color #ff4d7d"><span class="swatch" style="background:#ff4d7d"></span></label><label><input type="radio" name="color" value="#8b5cf6" aria-label="Color #8b5cf6"><span class="swatch" style="background:#8b5cf6"></span></label><label><input type="radio" name="color" value="#2f7bff" aria-label="Color #2f7bff"><span class="swatch" style="background:#2f7bff"></span></label><label><input type="radio" name="color" value="#12b886" aria-label="Color #12b886"><span class="swatch" style="background:#12b886"></span></label><label><input type="radio" name="color" value="#f59f00" aria-label="Color #f59f00"><span class="swatch" style="background:#f59f00"></span></label><label><input type="radio" name="color" value="#fa5252" aria-label="Color #fa5252"><span class="swatch" style="background:#fa5252"></span></label></fieldset>
-              <details><summary>Favorites</summary>
+              </div>
+              <fieldset class="swatches card"><legend>My color on the map</legend><label><input type="radio" name="color" value="" checked><span class="swatch none" title="Default"></span></label><label><input type="radio" name="color" value="#ff4d7d" aria-label="Color #ff4d7d"><span class="swatch" style="background:#ff4d7d"></span></label><label><input type="radio" name="color" value="#8b5cf6" aria-label="Color #8b5cf6"><span class="swatch" style="background:#8b5cf6"></span></label><label><input type="radio" name="color" value="#2f7bff" aria-label="Color #2f7bff"><span class="swatch" style="background:#2f7bff"></span></label><label><input type="radio" name="color" value="#12b886" aria-label="Color #12b886"><span class="swatch" style="background:#12b886"></span></label><label><input type="radio" name="color" value="#f59f00" aria-label="Color #f59f00"><span class="swatch" style="background:#f59f00"></span></label><label><input type="radio" name="color" value="#fa5252" aria-label="Color #fa5252"><span class="swatch" style="background:#fa5252"></span></label></fieldset>
+              <details><summary><span>⭐</span>Favorites</summary>
               <label class="field">Food <input name="favFood" maxlength="30" placeholder="" autocomplete="off"></label>
               <label class="field">Drink <input name="favDrink" maxlength="30" placeholder="" autocomplete="off"></label>
               <label class="field">Color <input name="favColor" maxlength="30" placeholder="" autocomplete="off"></label>
               <label class="field">Flower <input name="favFlower" maxlength="30" placeholder="" autocomplete="off"></label>
               </details>
-              <details><summary>Gift wishlist and sizes</summary>
+              <details><summary><span>🎁</span>Wishlist and sizes</summary>
               <label class="field">Wishlist <textarea name="wishlist" maxlength="200" rows="3" placeholder="Things you would love to get"></textarea></label>
               <label class="field">Shirt size <input name="shirt" maxlength="10" placeholder="M" autocomplete="off"></label>
               <label class="field">Shoe size <input name="shoe" maxlength="10" placeholder="US 8" autocomplete="off"></label>
               <label class="field">Ring size <input name="ring" maxlength="10" placeholder="6" autocomplete="off"></label>
               </details>
-              <details><summary>Love language</summary>
+              <details><summary><span>💞</span>Love language</summary>
               <label class="field">I feel loved through <select name="love"><option value="">Not set</option><option>Words of affirmation</option><option>Quality time</option><option>Receiving gifts</option><option>Acts of service</option><option>Physical touch</option></select></label>
               </details>
-              <details><summary>Emergency info</summary>
+              <details><summary><span>🩺</span>Emergency info</summary>
               <label class="field">Blood type <select name="blood"><option value="">Not set</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
               <label class="field">Food and medicine allergies <input name="allergies" maxlength="100" placeholder="Peanuts, penicillin..." autocomplete="off"></label>
               <p class="hint">Your partner also sees this on the screen when you send an SOS.</p>
               </details>
             <button class="primary">Save</button>
           </form>
-          <p class="hint">Only the two of you can read what is here. It is encrypted.</p>
-          <details><summary>Security questions</summary>
+          <p class="hint center">🔒 Only the two of you can read your profile.</p>
+          <details><summary><span>🔐</span>Security questions</summary>
             <form id="form-questions">
               <p class="hint">Change them if someone else may know the answers. Your recovery code stays the same.</p>
               <label class="field">Your password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -289,8 +292,17 @@
       </div>
 
       <div id="their" class="drawer" hidden>
-        <div class="drawer-head"><h2 id="their-title"></h2><button class="back" data-close aria-label="Close">✕</button></div>
-        <div id="their-profile" class="scroll"></div>
+        <div class="drawer-head"><h2>Profile</h2><button class="back" data-close aria-label="Close">✕</button></div>
+        <div class="scroll">
+          <div class="hero">
+            <span id="their-avatar" class="avatar hero-avatar"></span>
+            <b id="their-title" class="hero-name"></b>
+            <p id="their-bio" class="hero-bio" hidden></p>
+            <div id="their-tags" class="tags"></div>
+            <a class="call-btn" data-call hidden>📞 Call</a>
+          </div>
+          <div id="their-profile"></div>
+        </div>
       </div>
 
       <div id="us" class="drawer" hidden>
@@ -344,30 +356,35 @@
 
   <div id="about" role="dialog" aria-labelledby="about-title" hidden>
     <div class="sheet">
-      <div class="drawer-head"><h2 id="about-title">About I'm-Here</h2><button id="btn-about-close" class="back" aria-label="Close">✕</button></div>
-      <p>Always close, even when apart. A private live map for two people in a relationship.</p>
-      <h3>What you can do</h3>
-      <ul>
-        <li>See each other on the map, with the distance between you</li>
-        <li>Chat, send photos and Love Taps</li>
-        <li>Say "I'm here" or send an SOS</li>
-        <li>Get told when your partner arrives at or leaves a saved place</li>
-        <li>Keep your anniversary, birthdays and profiles</li>
-      </ul>
-      <h3>Tap around</h3>
-      <ul>
-        <li>Your partner's picture on the map: their details</li>
-        <li>Your picture on the map: your activity</li>
-        <li>Your picture at the top: your profile</li>
-      </ul>
-      <h3>Your privacy</h3>
-      <ul>
-        <li>Chat, photos, places, mood, anniversary and profiles are end-to-end encrypted.</li>
-        <li>Location and activity are not end-to-end encrypted. Only your partner can see them in the app, but whoever runs the database could. Activity is kept for 31 days.</li>
-        <li>Pause or disconnect at any time.</li>
-      </ul>
+      <button id="btn-about-close" class="back" aria-label="Close">✕</button>
+      <div class="hero">
+        <span class="logo-badge"><svg><use href="#logo"/></svg></span>
+        <h2 id="about-title">I'm-Here</h2>
+        <p class="hero-bio">Always close, even when apart.</p>
+        <span class="tag">Version 0.3.0</span>
+      </div>
+      <div class="features">
+        <div><span>🗺️</span>Live map</div>
+        <div><span>💬</span>Private chat</div>
+        <div><span>💗</span>Love Taps</div>
+        <div><span>🆘</span>SOS</div>
+        <div><span>🏠</span>Places</div>
+        <div><span>📅</span>Our dates</div>
+      </div>
+      <div class="card">
+        <h3>Tap around</h3>
+        <p class="tip"><span>💑</span>Partner's picture on the map: their details</p>
+        <p class="tip"><span>👣</span>Your picture on the map: your activity</p>
+        <p class="tip"><span>👤</span>Your picture at the top: your profile</p>
+      </div>
+      <div class="card">
+        <h3>🔒 Privacy</h3>
+        <p>Chat, photos, places, mood, anniversary and profiles are end-to-end encrypted.</p>
+        <p>Location and activity are not. In the app only your partner sees them, but whoever runs the database could. Activity is kept for 31 days.</p>
+        <p>You can pause or disconnect at any time.</p>
+      </div>
       <button id="btn-about-intro" class="soft">See the intro again</button>
-      <p class="hint center">Version 0.3.0 &middot; Open source &middot; Made by Mejez Studio<br><a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">View the code on GitHub</a></p>
+      <p class="hint center">Made by Mejez Studio &middot; <a href="https://github.com/Mejez6603/Im-Here" target="_blank" rel="noopener">Open source</a></p>
     </div>
   </div>
 

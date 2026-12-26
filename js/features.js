@@ -80,6 +80,7 @@ export function initFeatures({ backend, getMe, getPartner, getMap, toast, run, o
     if (me) paintAvatar($("my-avatar"), me.username, photos.me);
     if (me) paintAvatar($("profile-avatar"), me.username, photos.me);
     if (partner) paintAvatar($("partner-avatar"), partner.name, photos.them);
+    if (partner) paintAvatar($("their-avatar"), partner.name, photos.them);
     onPhotos();
   }
 

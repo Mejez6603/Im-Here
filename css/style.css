@@ -323,3 +323,51 @@ body.paired #btn-logout { display: none; }
 .taps button.sent { animation: wiggle .5s ease-in-out; }
 @keyframes wiggle { 0%, 86%, 100% { transform: none; } 90% { transform: rotate(-12deg) scale(1.15); } 95% { transform: rotate(10deg) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .taps button { animation: none; } }
+
+/* Profiles and About: a header, then cards. */
+#profile, #their { height: calc(100% - 64px); max-height: none; }
+.drawer-head h2 { font-size: 1.1rem; }
+.hero { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0 14px; padding: 18px 14px; border-radius: 24px; text-align: center; background: linear-gradient(160deg, rgba(255, 77, 125, .18), rgba(139, 92, 246, .16)); }
+.hero-avatar { width: 88px; height: 88px; font-size: 2.1rem; border: 3px solid var(--card); }
+#their-avatar { background: var(--them-color, linear-gradient(135deg, var(--accent), var(--accent2))); }
+.hero-name { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.hero-bio { margin: 0; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.hero-actions, .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tags:empty { display: none; }
+.tag { padding: 6px 12px; border-radius: 999px; background: var(--card); font-size: .8rem; font-weight: 700; overflow-wrap: anywhere; }
+.chip-btn { min-height: 40px; padding: 8px 16px; border-radius: 999px; background: var(--card); color: var(--soft-text); font-size: .85rem; }
+.chip-btn.plain { background: none; color: var(--muted); }
+.call-btn { padding: 11px 30px; border-radius: 999px; background: linear-gradient(120deg, #e02463, #7445e0); color: #fff; font-weight: 800; text-decoration: none; }
+.call-btn[hidden] { display: none; }
+.card { margin: 0 0 10px; padding: 14px; border: 0; border-radius: 20px; background: var(--field); }
+.card h3, #about .card h3 { margin: 0 0 10px; font-size: .95rem; color: var(--text); }
+.card .field:last-child { margin-bottom: 0; }
+.card input, .card select, .card textarea, details input, details select, details textarea { background: var(--card); }
+#form-profile .swatches { margin: 0 0 10px; }
+.swatches.card legend { float: left; width: 100%; margin: 0 0 10px; }
+.swatches.card legend + label { clear: left; }
+details { border: 0; background: var(--field); border-radius: 20px; padding: 0 14px; }
+summary { display: flex; align-items: center; gap: 10px; padding: 15px 0; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "›"; margin-left: auto; font-size: 1.3rem; line-height: 1; color: var(--muted); transition: transform .2s; }
+details[open] summary::after { transform: rotate(90deg); }
+details[open] { padding-bottom: 6px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fact { padding: 10px 12px; border-radius: 14px; background: var(--card); min-width: 0; }
+.fact.wide { grid-column: 1 / -1; }
+.fact small { display: block; margin-bottom: 2px; font-size: .75rem; font-weight: 700; color: var(--muted); }
+.fact span { display: block; font-size: .92rem; font-weight: 700; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+#about .sheet { position: relative; border-radius: 28px; }
+#about .sheet > .back { position: absolute; top: 14px; right: 14px; margin: 0; z-index: 1; }
+#about h2 { margin: 0; font-size: 1.5rem; }
+#about .hero { margin-top: 0; }
+.logo-badge { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; background: var(--card); color: var(--accent); box-shadow: var(--shadow); }
+.logo-badge svg { width: 46px; height: 46px; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.features div { padding: 12px 4px; border-radius: 18px; background: var(--field); text-align: center; font-size: .75rem; font-weight: 700; }
+.features span { display: block; margin-bottom: 4px; font-size: 1.5rem; }
+#about .card p { margin: 0 0 8px; font-size: .85rem; line-height: 1.45; }
+#about .card p:last-child { margin-bottom: 0; }
+#about .tip { display: flex; gap: 10px; align-items: flex-start; }
+#about .soft { margin-top: 6px; }
