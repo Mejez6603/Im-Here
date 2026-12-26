@@ -46,7 +46,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     const from = getMe().uid, time = Date.now();
     const box = await seal(pair.key, payload, `${from}|${time}`);
     await backend.set(`chats/${chatKey()}/${time}_${randomCode(4)}`, { from, time, ...box });
-    if (payload.type === "react" && !payload.emoji) return; // taking a reaction back is silent
+    if (payload.type === "react") return; // a reaction is not worth ringing a closed phone
     backend.push(PUSH.includes(payload.type) ? payload.type : "message");
   }
 
@@ -274,7 +274,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   function badge() {
     if (!paired()) return;
-    if (!$("chat").hidden && messages.length) localStorage.setItem(flag("read"), messages.at(-1).time);
+    if (!$("chat").hidden && messages.length) localStorage.setItem(flag("read"), messages.filter(m => m.from !== getMe().uid).at(-1)?.time || 0);
     const read = Number(localStorage.getItem(flag("read")) || 0);
     const unread = messages.filter(m => m.from !== getMe().uid && m.time > read).length;
     $("unread").hidden = !unread;
@@ -297,7 +297,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   let reacted = null; // reaction ids already handled
   function arrivedReactions(list) {
-    if (!loaded) return;
+    if (!loaded || !pair) return; // before the key, nothing can be told apart
     const mine = list.filter(m => m.type === "react" && m.from !== getMe().uid);
     const news = reacted && mine.filter(m => m.emoji && !reacted.has(m.id)).at(-1);
     reacted = new Set(mine.map(m => m.id));
@@ -321,7 +321,12 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
   };
   async function answer(type) {
     const position = await getPosition().catch(() => null);
-    await send({ type, ...(position && { lat: position.lat, lng: position.lng }) });
+    const message = { type, ...(position && { lat: position.lat, lng: position.lng }) };
+    if (!isOnline()) {
+      run(null, () => send(message)); // goes out if the connection returns while the app is open
+      return toast(type === "sos" ? "No connection: SOS is NOT sent yet. Call or text them." : "No connection. Not sent yet.");
+    }
+    await send(message);
     closeCheck();
     toast(type === "sos" ? "SOS sent. If this is an emergency, also call for help." : "Answer sent.");
   }
@@ -368,6 +373,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
 
   function showSos(m) {
     $("sos-text").textContent = `${partnerName()} sent an SOS at ${clock(m.time)}.`;
+    $("sos-alert").dataset.time = m.time;
     $("sos-map").hidden = m.lat == null;
     $("sos-map").onclick = () => { dismiss(); showSpot(m.lat, m.lng); };
     $("sos-ok").onclick = () => dismiss();
@@ -390,7 +396,7 @@ export function initChat({ backend, getMe, getPartner, getMap, getMarkers, getKe
     if (incoming) window.ImHereNative?.notify(partnerName(), preview(incoming));
 
     const sos = messages.filter(m => m.type === "sos" && m.from !== getMe().uid && m.time > Date.now() - DAY).at(-1);
-    if (sos && sos.time > Number(localStorage.getItem(flag("sos")) || 0) && $("sos-alert").hidden) showSos(sos);
+    if (sos && sos.time > Number(localStorage.getItem(flag("sos")) || 0) && ($("sos-alert").hidden || $("sos-alert").dataset.time !== String(sos.time))) showSos(sos);
 
     checkIn();
     if (!first) {

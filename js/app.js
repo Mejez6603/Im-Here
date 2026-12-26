@@ -113,7 +113,8 @@ function showPartnerName(name) {
 }
 
 function currentPosition() {
-  if (myPosition) return Promise.resolve(myPosition);
+  // An old reading must never be sent as where you are now.
+  if (myPosition && Date.now() - myPosition.time < 3 * 60000) return Promise.resolve(myPosition);
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
     p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject, { enableHighAccuracy: true, timeout: 8000 }));
 }
@@ -266,8 +267,13 @@ async function startSession(uid) {
   if (newest > mine) return replaced();
   if (newest !== mine) await backend.set(`sessions/${uid}`, mine);
   const password = loginPassword;
-  loginPassword = null;
   keys = password ? await unlockKeys(backend, uid, password) : await loadKeys(uid);
+  loginPassword = null; // kept until here, so a retry after a lost signal can still unlock
+  // A disconnect tapped without signal must not be lost when the app closes.
+  if (localStorage.getItem(`imhere_leaving_${uid}`)) run(null, async () => {
+    await backend.set(`links/${uid}`, null);
+    localStorage.removeItem(`imhere_leaving_${uid}`);
+  });
   if (me?.uid !== uid) return;
   if (!keys) return endSession("Please log in again to turn on secure chat.");
 
@@ -287,7 +293,7 @@ async function startSession(uid) {
   setTimeout(() => me?.uid === uid && registerPush(uid), 10000); // the token can arrive late
   run(null, async () => {
     if (!await backend.get(`resetNotice/${uid}`).catch(() => null)) return;
-    alert("Your password was reset with your recovery code or answers. If that was not you, change your password and security questions now.");
+    if (document.hidden || !confirm("Your password was reset with your recovery code or answers. If that was not you, change your password and security questions now.\n\nPress OK once you have read this.")) return;
     await backend.set(`resetNotice/${uid}`, null);
   });
 }
@@ -374,9 +380,16 @@ async function onTheirLink(theirs) {
 async function disconnect() {
   localStorage.removeItem("imhere_joined");
   localStorage.removeItem(pairedKey());
-  await backend.set(`locations/${me.uid}`, null).catch(() => {});
-  if (partner) await backend.set(`history/${me.uid}/${partner.uid}`, null).catch(() => {});
-  await backend.set(`links/${me.uid}`, null);
+  const uid = me.uid, other = partner?.uid;
+  localStorage.setItem(`imhere_leaving_${uid}`, "1");
+  // Sent together, so it takes effect on this phone even without signal.
+  const done = Promise.all([
+    backend.set(`locations/${uid}`, null).catch(() => {}),
+    other && backend.set(`history/${uid}/${other}`, null).catch(() => {}),
+    backend.set(`links/${uid}`, null)
+  ]).then(() => localStorage.removeItem(`imhere_leaving_${uid}`));
+  if (online) await done;
+  else done.catch(() => {});
 }
 
 function resetInviteBox() {
@@ -622,6 +635,7 @@ $("btn-profile-logout").addEventListener("click", () => $("btn-logout").click())
 window.imHereBack = () => {
   const open = id => !$(id).hidden;
   if (open("sos-alert")) $("sos-ok").click();
+  else if (memories.cancelPick()) return true;
   else if (open("check-alert")) $("check-later").click();
   else if (open("tap-tray")) $("tap-tray").hidden = true;
   else if (open("viewer")) $("viewer").click();
@@ -725,3 +739,4 @@ document.querySelectorAll("[data-copy]").forEach(button => button.addEventListen
   toast("Copied.");
 })));
 $("demo-banner").hidden = !demo;
+window.imHereReady = true; // the Android app reloads the page if this never appears

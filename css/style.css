@@ -411,3 +411,16 @@ details[open] { padding-bottom: 6px; }
 .update-bar span { flex: 1; }
 .update-bar a { padding: 9px 16px; border-radius: 999px; background: linear-gradient(120deg, #e02463, #7445e0); color: #fff; text-decoration: none; }
 .update-bar button { min-width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--field); color: var(--text); }
+
+/* SOS stays on top of everything else. */
+#sos-alert { z-index: 2100; }
+#viewer { z-index: 1950; }
+#update-bar:not([hidden]) ~ .page { padding-top: 184px; }
+.brand-chip { flex: none; }
+.topbar > span.chip, .profile-btn { min-width: 0; }
+#me-name { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-tap > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+#us .drawer-head { position: sticky; top: -16px; z-index: 1; margin-top: -16px; padding-top: 16px; background: var(--card); }
+#about .sheet > .back { position: sticky; top: 0; display: block; margin: 0 0 -40px auto; }
+#about a { color: var(--soft-text); }
+.unread { background: #e02463; }

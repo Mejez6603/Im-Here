@@ -99,6 +99,11 @@ v0.1.0  -  2026-12-16
   06:32  NEW      Memory pins: note and photo at a spot on the shared map (needs new database rules) (js/memories.js, database.rules.json) (Mejez)
   06:32  NEW      Update button in the Android app when a newer APK is out; app 0.4.0 (js/update.js, android/, .github/workflows/android.yml) (Mejez)
   06:35  CHECK    Database rules published to Firebase and verified identical to the file (Seen receipts, memory pins) (database.rules.json) (Mejez)
+  06:42  CHECK    Full review by five subagents; live checks of build, site, server functions and the new features against the real database (all) (Mejez)
+  06:42  FIX      SOS: warns when offline from the check-in screen, shows above other screens, newer SOS replaces older, never sends an old position (js/chat.js, js/app.js, css/style.css) (Mejez)
+  06:42  FIX      Offline disconnect, first login retry, cancelled map pin, reaction notices, unread count, reset warning in the app, small-screen layout (js/, css/style.css) (Mejez)
+  06:42  FIX      Android: reload a half-loaded page, only a real SOS uses the SOS alarm; only the newest build publishes (android/, .github/workflows/android.yml) (Mejez)
+  06:42  FIX      Database rules: a phone signed out by password reset also loses sharing and invite access (not yet published) (database.rules.json) (Mejez)
 
 HOW TO ADD A NEW ENTRY
 ----------------------

@@ -39,7 +39,7 @@ final class Alerts {
     }
 
     static void fromPage(Context context, String title, String text) {
-        show(context, text != null && text.startsWith("SOS"), title, text);
+        show(context, "SOS! Open the app now.".equals(text), title, text);
     }
 
     /** A push says only what kind of news it is and who it is from, never the content. */

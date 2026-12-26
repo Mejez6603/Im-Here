@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Only the newest push publishes, so an older build never replaces a newer APK.
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest

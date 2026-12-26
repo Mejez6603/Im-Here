@@ -267,6 +267,13 @@ class WebHost {
                 // A freshly loaded page assumes the location works.
                 locationOk = true;
                 checkLocationState();
+                // The HTML can load while its scripts do not (weak signal). Then load it again.
+                main.postDelayed(() -> {
+                    if (view != web || instance != WebHost.this) return;
+                    view.evaluateJavascript("window.imHereReady === true", ready -> {
+                        if (view == web && "false".equals(ready)) web.loadUrl(home);
+                    });
+                }, 45000);
             });
         }
 

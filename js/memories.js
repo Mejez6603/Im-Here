@@ -106,10 +106,18 @@ export function initMemories({ backend, getMe, getPartner, getMap, getPosition, 
     toast("Memory pinned 📌");
   }
 
+  // True if there was a spot being chosen.
   function stopPicking() {
+    const was = Boolean(picking);
     if (picking) getMap()?.off("click", picking);
     picking = null;
+    return was;
   }
+
+  // Using anything besides the map means you changed your mind.
+  document.addEventListener("click", e => {
+    if (picking && !e.target.closest("#map, #btn-memory-pick, #toast")) stopPicking();
+  }, true);
 
   $("btn-memories").addEventListener("click", () => openList());
   $("form-memory").addEventListener("submit", e => {
@@ -136,6 +144,7 @@ export function initMemories({ backend, getMe, getPartner, getMap, getPosition, 
   });
 
   return {
+    cancelPick: stopPicking,
     onPair() { if (paired()) run(null, refresh); },
     paired() {
       return [backend.watch(base(), value => { stored = value || {}; run(null, refresh); })];
